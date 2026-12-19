@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Link2, Plus, Upload, X } from 'lucide-react';
+import {
+  Globe,
+  ImagePlus,
+  Layers,
+  Link2,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { api } from '../api';
-import type { BoardGame, UpsertBoardGamePayload } from '../types';
+import type { BoardGame, GameExpansion, UpsertBoardGamePayload } from '../types';
 import { moodToneClass, normalizeText } from '../utils/filterGames';
+import { BggImportModal, type BggImportedFields } from './BggImportModal';
 
 const SUGGESTED_MOODS = [
   'Party',
@@ -16,6 +27,38 @@ const SUGGESTED_MOODS = [
   'Rapidez',
   'Picante +18',
 ];
+
+const DIFFICULTY_PRESETS = [
+  'Igual',
+  'Baja',
+  'Media',
+  'Media · Más caótico',
+  'Media · Más táctico',
+  'Alta · Más estratégico',
+  'Picante +18',
+];
+
+interface ExpansionDraft {
+  name: string;
+  summary: string;
+  imageUrl: string;
+  addsPlayers: boolean;
+  newMaxPlayers: string;
+  difficulty: string;
+  minAge: string;
+  durationMinutes: string;
+}
+
+const EMPTY_EXPANSION_DRAFT: ExpansionDraft = {
+  name: '',
+  summary: '',
+  imageUrl: '',
+  addsPlayers: false,
+  newMaxPlayers: '',
+  difficulty: '',
+  minAge: '',
+  durationMinutes: '',
+};
 
 interface GameFormModalProps {
   open: boolean;
@@ -45,13 +88,23 @@ export function GameFormModal({
   const [durationMinutes, setDurationMinutes] = useState<string>('30');
   const [moods, setMoods] = useState<string[]>([]);
   const [customMood, setCustomMood] = useState('');
-  const [expansions, setExpansions] = useState<string[]>([]);
-  const [newExpansion, setNewExpansion] = useState('');
+  const [expansions, setExpansions] = useState<GameExpansion[]>([]);
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [bggId, setBggId] = useState<number | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [playCount, setPlayCount] = useState(0);
+
+  // Rich expansion inline editor state
+  const [expEditorOpen, setExpEditorOpen] = useState(false);
+  const [editingExpIdx, setEditingExpIdx] = useState<number | null>(null);
+  const [expDraft, setExpDraft] = useState<ExpansionDraft>(EMPTY_EXPANSION_DRAFT);
+  const [uploadingExpImg, setUploadingExpImg] = useState(false);
+  const expFileInputRef = useRef<HTMLInputElement>(null);
+
+  // BGG modal state
+  const [bggModalOpen, setBggModalOpen] = useState(false);
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -61,6 +114,9 @@ export function GameFormModal({
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setExpEditorOpen(false);
+    setEditingExpIdx(null);
+    setExpDraft(EMPTY_EXPANSION_DRAFT);
     if (editingGame) {
       setName(editingGame.name);
       setPublisher(editingGame.publisher);
@@ -74,6 +130,7 @@ export function GameFormModal({
       setDescription(editingGame.description);
       setNotes(editingGame.notes ?? '');
       setImageUrl(editingGame.imageUrl ?? '');
+      setBggId(editingGame.bggId);
       setIsFavorite(editingGame.isFavorite);
       setPlayCount(editingGame.playCount);
     } else {
@@ -89,11 +146,11 @@ export function GameFormModal({
       setDescription('');
       setNotes('');
       setImageUrl('');
+      setBggId(null);
       setIsFavorite(false);
       setPlayCount(0);
     }
     setCustomMood('');
-    setNewExpansion('');
   }, [open, editingGame]);
 
   if (!open) return null;
@@ -122,13 +179,80 @@ export function GameFormModal({
     setCustomMood('');
   };
 
-  const addExpansion = () => {
-    const trimmed = newExpansion.trim();
-    if (!trimmed) return;
-    if (!expansions.some((e) => normalizeText(e) === normalizeText(trimmed))) {
-      setExpansions((prev) => [...prev, trimmed]);
+  const openNewExpansion = () => {
+    setEditingExpIdx(null);
+    setExpDraft(EMPTY_EXPANSION_DRAFT);
+    setExpEditorOpen(true);
+  };
+
+  const openEditExpansion = (idx: number) => {
+    const cur = expansions[idx];
+    setEditingExpIdx(idx);
+    setExpDraft({
+      name: cur.name,
+      summary: cur.summary ?? '',
+      imageUrl: cur.imageUrl ?? '',
+      addsPlayers: cur.addsPlayers,
+      newMaxPlayers: cur.newMaxPlayers ? String(cur.newMaxPlayers) : '',
+      difficulty: cur.difficulty ?? '',
+      minAge: cur.minAge ? String(cur.minAge) : '',
+      durationMinutes: cur.durationMinutes ? String(cur.durationMinutes) : '',
+    });
+    setExpEditorOpen(true);
+  };
+
+  const saveExpansionDraft = () => {
+    const trimmedName = expDraft.name.trim();
+    if (!trimmedName) return;
+
+    const item: GameExpansion = {
+      name: trimmedName,
+      summary: expDraft.summary.trim() || null,
+      imageUrl: expDraft.imageUrl.trim() || null,
+      addsPlayers: expDraft.addsPlayers,
+      newMaxPlayers:
+        expDraft.addsPlayers && Number(expDraft.newMaxPlayers) > 0
+          ? Number(expDraft.newMaxPlayers)
+          : null,
+      difficulty: expDraft.difficulty.trim() || null,
+      minAge: Number(expDraft.minAge) > 0 ? Number(expDraft.minAge) : null,
+      durationMinutes: Number(expDraft.durationMinutes) > 0 ? Number(expDraft.durationMinutes) : null,
+    };
+
+    setExpansions((prev) => {
+      if (editingExpIdx !== null) {
+        return prev.map((e, i) => (i === editingExpIdx ? item : e));
+      }
+      if (prev.some((e) => normalizeText(e.name) === normalizeText(trimmedName))) {
+        return prev.map((e) =>
+          normalizeText(e.name) === normalizeText(trimmedName) ? item : e,
+        );
+      }
+      return [...prev, item];
+    });
+
+    setExpEditorOpen(false);
+    setEditingExpIdx(null);
+    setExpDraft(EMPTY_EXPANSION_DRAFT);
+  };
+
+  const handleExpFilePick = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setUploadingExpImg(true);
+    try {
+      const { url } = await api.uploadCover(
+        token,
+        file,
+        `exp-${name || 'juego'}-${expDraft.name || 'exp'}`,
+      );
+      setExpDraft((prev) => ({ ...prev, imageUrl: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo subir la imagen de la expansión.');
+    } finally {
+      setUploadingExpImg(false);
+      if (expFileInputRef.current) expFileInputRef.current.value = '';
     }
-    setNewExpansion('');
   };
 
   const handleFilePick = async (file: File | undefined) => {
@@ -144,6 +268,23 @@ export function GameFormModal({
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleApplyBgg = (fields: BggImportedFields) => {
+    setBggId(fields.bggId);
+    if (fields.name) setName(fields.name);
+    if (fields.publisher) setPublisher(fields.publisher);
+    if (fields.minPlayers) setMinPlayers(fields.minPlayers);
+    if (fields.maxPlayers) {
+      setMaxPlayers(fields.maxPlayers);
+      setUnlimitedPlayers(fields.maxPlayers >= 99);
+    }
+    if (fields.minAge) setMinAge(fields.minAge);
+    if (fields.durationMinutes) setDurationMinutes(String(fields.durationMinutes));
+    if (fields.moods && fields.moods.length > 0) setMoods(fields.moods);
+    if (fields.description) setDescription(fields.description);
+    if (fields.imageUrl) setImageUrl(fields.imageUrl);
+    setBggModalOpen(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -179,6 +320,7 @@ export function GameFormModal({
       description: description.trim(),
       notes: notes.trim() || null,
       imageUrl: imageUrl.trim() || null,
+      bggId,
       isFavorite,
       playCount,
     };
@@ -197,280 +339,466 @@ export function GameFormModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="form-title">
-      <div className="modal-card form-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2 id="form-title">{editingGame ? `Editar "${editingGame.name}"` : 'Agregar juego nuevo'}</h2>
-          <button type="button" className="modal-close inline" onClick={onClose} aria-label="Cerrar">
-            <X size={20} />
-          </button>
-        </div>
+    <>
+      <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="form-title">
+        <div className="modal-card form-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <h2 id="form-title">{editingGame ? `Editar "${editingGame.name}"` : 'Agregar juego nuevo'}</h2>
+            <div className="modal-header-right">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setBggModalOpen(true)}
+                title="Buscar datos y ediciones en BoardGameGeek"
+              >
+                <Globe size={15} /> Buscar en BGG
+              </button>
+              <button type="button" className="modal-close inline" onClick={onClose} aria-label="Cerrar">
+                <X size={20} />
+              </button>
+            </div>
+          </div>
 
-        <form className="game-form" onSubmit={handleSubmit}>
-          {error && <div className="form-error">{error}</div>}
+          <form className="game-form" onSubmit={handleSubmit}>
+            {error && <div className="form-error">{error}</div>}
 
-          <div className="cover-upload-row">
-            <div
-              className="cover-preview-box"
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                void handleFilePick(e.dataTransfer.files?.[0]);
-              }}
-              role="button"
-              tabIndex={0}
-              title="Subir o arrastrar foto de la caja"
-            >
-              {imageUrl ? (
-                <img src={imageUrl} alt="Vista previa" />
-              ) : (
-                <div className="upload-empty">
-                  <ImagePlus size={26} />
-                  <span>{uploading ? 'Subiendo...' : 'Subir portada'}</span>
+            <div className="cover-upload-row">
+              <div
+                className="cover-preview-box"
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void handleFilePick(e.dataTransfer.files?.[0]);
+                }}
+                role="button"
+                tabIndex={0}
+                title="Subir o arrastrar foto de la caja"
+              >
+                {imageUrl ? (
+                  <img src={imageUrl} alt="Vista previa" />
+                ) : (
+                  <div className="upload-empty">
+                    <ImagePlus size={26} />
+                    <span>{uploading ? 'Subiendo...' : 'Subir portada'}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="cover-upload-controls">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  hidden
+                  onChange={(e) => void handleFilePick(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={15} />
+                  {uploading ? 'Comprimiendo y subiendo...' : 'Elegir foto / sacar foto'}
+                </button>
+                <label className="field compact">
+                  <span className="field-label-inline">
+                    <Link2 size={13} /> O pegá una URL de imagen
+                  </span>
+                  <input
+                    type="text"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="/uploads/covers/... o https://..."
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <label className="field">
+                <span>Nombre *</span>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ej. Dixit, Azul, Carcassonne..."
+                />
+              </label>
+
+              <label className="field">
+                <span>Editorial / Empresa *</span>
+                <input
+                  type="text"
+                  required
+                  list="publishers-datalist"
+                  value={publisher}
+                  onChange={(e) => setPublisher(e.target.value)}
+                  placeholder="Ej. Buró, Devir, Maldón..."
+                />
+                <datalist id="publishers-datalist">
+                  {existingPublishers.map((p) => (
+                    <option key={p} value={p} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+
+            <div className="form-grid-4">
+              <label className="field">
+                <span>Mín. jug.</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={minPlayers}
+                  onChange={(e) => setMinPlayers(Math.max(1, Number(e.target.value) || 1))}
+                />
+              </label>
+
+              <label className="field">
+                <span>Máx. jug.</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  disabled={unlimitedPlayers}
+                  value={unlimitedPlayers ? '' : maxPlayers}
+                  placeholder={unlimitedPlayers ? 'Sin límite' : ''}
+                  onChange={(e) => setMaxPlayers(Math.max(1, Number(e.target.value) || 1))}
+                />
+              </label>
+
+              <label className="field">
+                <span>Edad mín.</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={minAge}
+                  onChange={(e) => setMinAge(Math.max(1, Number(e.target.value) || 6))}
+                />
+              </label>
+
+              <label className="field">
+                <span>Duración (min)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={1440}
+                  value={durationMinutes}
+                  placeholder="Ej. 30"
+                  onChange={(e) => setDurationMinutes(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={unlimitedPlayers}
+                onChange={(e) => setUnlimitedPlayers(e.target.checked)}
+              />
+              <span>Sin límite máximo de jugadores (se muestra como {minPlayers}+)</span>
+            </label>
+
+            <div className="field">
+              <span>Categorías / Mood</span>
+              <div className="mood-picker">
+                {allMoodOptions.map((m) => {
+                  const selected = moods.some((x) => normalizeText(x) === normalizeText(m));
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`mood-pick-chip ${moodToneClass(m)} ${selected ? 'selected' : ''}`}
+                      onClick={() => toggleMood(m)}
+                    >
+                      {m}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="inline-add-row">
+                <input
+                  type="text"
+                  value={customMood}
+                  onChange={(e) => setCustomMood(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCustomMood();
+                    }
+                  }}
+                  placeholder="Crear categoría nueva (ej. Cooperativo, Roll & Write...)"
+                />
+                <button type="button" className="btn btn-secondary" onClick={addCustomMood}>
+                  <Plus size={15} /> Sumar
+                </button>
+              </div>
+            </div>
+
+            {/* RICH EXPANSIONS EDITOR */}
+            <div className="field">
+              <div className="exp-section-header">
+                <span className="field-label-inline">
+                  <Layers size={14} /> Expansiones ({expansions.length})
+                </span>
+                {!expEditorOpen && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={openNewExpansion}>
+                    <Plus size={14} /> Agregar expansión
+                  </button>
+                )}
+              </div>
+
+              {expansions.length > 0 && (
+                <div className="exp-form-list">
+                  {expansions.map((exp, idx) => (
+                    <div key={`${exp.name}-${idx}`} className="exp-form-row">
+                      {exp.imageUrl && (
+                        <img src={exp.imageUrl} alt={exp.name} className="exp-form-thumb" />
+                      )}
+                      <div className="exp-form-info">
+                        <strong>{exp.name}</strong>
+                        <span className="exp-form-sub">
+                          {[
+                            exp.difficulty,
+                            exp.addsPlayers
+                              ? exp.newMaxPlayers
+                                ? `Hasta ${exp.newMaxPlayers} jug.`
+                                : '+ jugadores'
+                              : null,
+                            exp.minAge ? `${exp.minAge}+` : null,
+                            exp.durationMinutes ? `${exp.durationMinutes} min` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || exp.summary || 'Sin detalles extra'}
+                        </span>
+                      </div>
+                      <div className="exp-form-actions">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => openEditExpansion(idx)}
+                          title="Editar expansión"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => setExpansions((prev) => prev.filter((_, i) => i !== idx))}
+                          title="Eliminar expansión"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {expEditorOpen && (
+                <div className="exp-editor-box">
+                  <div className="exp-editor-title">
+                    <strong>{editingExpIdx !== null ? 'Editar expansión' : 'Nueva expansión'}</strong>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setExpEditorOpen(false);
+                        setEditingExpIdx(null);
+                      }}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+
+                  <div className="form-grid-2">
+                    <label className="field">
+                      <span>Nombre de la expansión *</span>
+                      <input
+                        type="text"
+                        value={expDraft.name}
+                        onChange={(e) => setExpDraft((p) => ({ ...p, name: e.target.value }))}
+                        placeholder="Ej. Ciudades y Caballeros, 5-6 jugadores..."
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Dificultad / Cambio que suma</span>
+                      <input
+                        type="text"
+                        list="difficulty-presets"
+                        value={expDraft.difficulty}
+                        onChange={(e) => setExpDraft((p) => ({ ...p, difficulty: e.target.value }))}
+                        placeholder="Ej. Alta · Más estratégico"
+                      />
+                      <datalist id="difficulty-presets">
+                        {DIFFICULTY_PRESETS.map((d) => (
+                          <option key={d} value={d} />
+                        ))}
+                      </datalist>
+                    </label>
+                  </div>
+
+                  <label className="field">
+                    <span>Resumen (qué agrega al juego base)</span>
+                    <textarea
+                      rows={2}
+                      value={expDraft.summary}
+                      onChange={(e) => setExpDraft((p) => ({ ...p, summary: e.target.value }))}
+                      placeholder="Ej. Suma metrópolis, caballeros y nuevas cartas de progreso..."
+                    />
+                  </label>
+
+                  <div className="exp-img-upload-row">
+                    <input
+                      ref={expFileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      hidden
+                      onChange={(e) => void handleExpFilePick(e.target.files?.[0])}
+                    />
+                    {expDraft.imageUrl && (
+                      <img src={expDraft.imageUrl} alt="Portada expansión" className="exp-form-thumb lg" />
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={uploadingExpImg}
+                      onClick={() => expFileInputRef.current?.click()}
+                    >
+                      <Upload size={14} /> {uploadingExpImg ? 'Subiendo...' : 'Subir foto'}
+                    </button>
+                    <input
+                      type="text"
+                      value={expDraft.imageUrl}
+                      onChange={(e) => setExpDraft((p) => ({ ...p, imageUrl: e.target.value }))}
+                      placeholder="O pegá URL de portada de la expansión"
+                      className="exp-url-input"
+                    />
+                  </div>
+
+                  <div className="form-grid-4">
+                    <label className="checkbox-row exp-check-span">
+                      <input
+                        type="checkbox"
+                        checked={expDraft.addsPlayers}
+                        onChange={(e) =>
+                          setExpDraft((p) => ({ ...p, addsPlayers: e.target.checked }))
+                        }
+                      />
+                      <span>¿Agrega jugadores?</span>
+                    </label>
+                    <label className="field">
+                      <span>Nuevo máx. jug.</span>
+                      <input
+                        type="number"
+                        min={1}
+                        disabled={!expDraft.addsPlayers}
+                        value={expDraft.newMaxPlayers}
+                        placeholder="Ej. 6"
+                        onChange={(e) =>
+                          setExpDraft((p) => ({ ...p, newMaxPlayers: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Edad mín.</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={expDraft.minAge}
+                        placeholder="Opcional"
+                        onChange={(e) => setExpDraft((p) => ({ ...p, minAge: e.target.value }))}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Duración (min)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={expDraft.durationMinutes}
+                        placeholder="Opcional"
+                        onChange={(e) =>
+                          setExpDraft((p) => ({ ...p, durationMinutes: e.target.value }))
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <div className="exp-editor-footer">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={!expDraft.name.trim() || uploadingExpImg}
+                      onClick={saveExpansionDraft}
+                    >
+                      {editingExpIdx !== null ? 'Guardar expansión' : 'Sumar expansión'}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
 
-            <div className="cover-upload-controls">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                hidden
-                onChange={(e) => void handleFilePick(e.target.files?.[0])}
+            <label className="field">
+              <span>Descripción breve</span>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="¿De qué trata el juego en una o dos líneas?"
               />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={uploading}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={15} />
-                {uploading ? 'Comprimiendo y subiendo...' : 'Elegir foto / sacar foto'}
-              </button>
-              <label className="field compact">
-                <span className="field-label-inline">
-                  <Link2 size={13} /> O pegá una URL de imagen
-                </span>
+            </label>
+
+            <label className="field">
+              <span>Notas personales (opcional)</span>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Ej. Prestado a..., reglas caseras, sleeves que usa..."
+              />
+            </label>
+
+            <div className="form-grid-2">
+              <label className="checkbox-row">
+                <input type="checkbox" checked={isFavorite} onChange={(e) => setIsFavorite(e.target.checked)} />
+                <span>Marcar como favorito</span>
+              </label>
+
+              <label className="field inline-number">
+                <span>Partidas jugadas</span>
                 <input
-                  type="text"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="/uploads/covers/... o https://..."
+                  type="number"
+                  min={0}
+                  value={playCount}
+                  onChange={(e) => setPlayCount(Math.max(0, Number(e.target.value) || 0))}
                 />
               </label>
             </div>
-          </div>
 
-          <div className="form-grid-2">
-            <label className="field">
-              <span>Nombre *</span>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ej. Dixit, Azul, Carcassonne..."
-              />
-            </label>
-
-            <label className="field">
-              <span>Editorial / Empresa *</span>
-              <input
-                type="text"
-                required
-                list="publishers-datalist"
-                value={publisher}
-                onChange={(e) => setPublisher(e.target.value)}
-                placeholder="Ej. Buró, Devir, Maldón..."
-              />
-              <datalist id="publishers-datalist">
-                {existingPublishers.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
-            </label>
-          </div>
-
-          <div className="form-grid-4">
-            <label className="field">
-              <span>Mín. jug.</span>
-              <input
-                type="number"
-                min={1}
-                max={99}
-                value={minPlayers}
-                onChange={(e) => setMinPlayers(Math.max(1, Number(e.target.value) || 1))}
-              />
-            </label>
-
-            <label className="field">
-              <span>Máx. jug.</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                disabled={unlimitedPlayers}
-                value={unlimitedPlayers ? '' : maxPlayers}
-                placeholder={unlimitedPlayers ? 'Sin límite' : ''}
-                onChange={(e) => setMaxPlayers(Math.max(1, Number(e.target.value) || 1))}
-              />
-            </label>
-
-            <label className="field">
-              <span>Edad mín.</span>
-              <input
-                type="number"
-                min={1}
-                max={99}
-                value={minAge}
-                onChange={(e) => setMinAge(Math.max(1, Number(e.target.value) || 6))}
-              />
-            </label>
-
-            <label className="field">
-              <span>Duración (min)</span>
-              <input
-                type="number"
-                min={1}
-                max={1440}
-                value={durationMinutes}
-                placeholder="Ej. 30"
-                onChange={(e) => setDurationMinutes(e.target.value)}
-              />
-            </label>
-          </div>
-
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={unlimitedPlayers}
-              onChange={(e) => setUnlimitedPlayers(e.target.checked)}
-            />
-            <span>Sin límite máximo de jugadores (se muestra como {minPlayers}+)</span>
-          </label>
-
-          <div className="field">
-            <span>Categorías / Mood</span>
-            <div className="mood-picker">
-              {allMoodOptions.map((m) => {
-                const selected = moods.some((x) => normalizeText(x) === normalizeText(m));
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`mood-pick-chip ${moodToneClass(m)} ${selected ? 'selected' : ''}`}
-                    onClick={() => toggleMood(m)}
-                  >
-                    {m}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="inline-add-row">
-              <input
-                type="text"
-                value={customMood}
-                onChange={(e) => setCustomMood(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addCustomMood();
-                  }
-                }}
-                placeholder="Crear categoría nueva (ej. Cooperativo, Roll & Write...)"
-              />
-              <button type="button" className="btn btn-secondary" onClick={addCustomMood}>
-                <Plus size={15} /> Sumar
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={onClose}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving || uploading || uploadingExpImg}>
+                {saving ? 'Guardando...' : editingGame ? 'Guardar cambios' : 'Agregar a mi ludoteca'}
               </button>
             </div>
-          </div>
-
-          <div className="field">
-            <span>Expansiones ({expansions.length})</span>
-            {expansions.length > 0 && (
-              <div className="expansion-tags editable">
-                {expansions.map((exp) => (
-                  <span key={exp} className="expansion-tag">
-                    {exp}
-                    <button
-                      type="button"
-                      onClick={() => setExpansions((prev) => prev.filter((x) => x !== exp))}
-                      aria-label={`Quitar expansión ${exp}`}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="inline-add-row">
-              <input
-                type="text"
-                value={newExpansion}
-                onChange={(e) => setNewExpansion(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addExpansion();
-                  }
-                }}
-                placeholder="Nombre de expansión y Enter..."
-              />
-              <button type="button" className="btn btn-secondary" onClick={addExpansion}>
-                <Plus size={15} /> Agregar
-              </button>
-            </div>
-          </div>
-
-          <label className="field">
-            <span>Descripción breve</span>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="¿De qué trata el juego en una o dos líneas?"
-            />
-          </label>
-
-          <label className="field">
-            <span>Notas personales (opcional)</span>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ej. Prestado a..., reglas caseras, sleeves que usa..."
-            />
-          </label>
-
-          <div className="form-grid-2">
-            <label className="checkbox-row">
-              <input type="checkbox" checked={isFavorite} onChange={(e) => setIsFavorite(e.target.checked)} />
-              <span>Marcar como favorito</span>
-            </label>
-
-            <label className="field inline-number">
-              <span>Partidas jugadas</span>
-              <input
-                type="number"
-                min={0}
-                value={playCount}
-                onChange={(e) => setPlayCount(Math.max(0, Number(e.target.value) || 0))}
-              />
-            </label>
-          </div>
-
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving || uploading}>
-              {saving ? 'Guardando...' : editingGame ? 'Guardar cambios' : 'Agregar a mi ludoteca'}
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
-    </div>
+
+      <BggImportModal
+        open={bggModalOpen}
+        initialQuery={name}
+        token={token}
+        onClose={() => setBggModalOpen(false)}
+        onApply={handleApplyBgg}
+      />
+    </>
   );
 }

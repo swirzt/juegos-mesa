@@ -20,12 +20,30 @@ export function normalizeText(value: string): string {
     .trim();
 }
 
-export function formatPlayers(game: Pick<BoardGame, 'minPlayers' | 'maxPlayers' | 'unlimitedPlayers'>): string {
+export function getEffectiveMaxPlayers(
+  game: Pick<BoardGame, 'maxPlayers' | 'unlimitedPlayers' | 'expansions'>,
+): number {
+  let max = game.maxPlayers;
+  for (const exp of game.expansions ?? []) {
+    if (exp.addsPlayers && exp.newMaxPlayers && exp.newMaxPlayers > max) {
+      max = exp.newMaxPlayers;
+    }
+  }
+  return max;
+}
+
+export function formatPlayers(
+  game: Pick<BoardGame, 'minPlayers' | 'maxPlayers' | 'unlimitedPlayers' | 'expansions'>,
+): string {
   if (game.unlimitedPlayers || game.maxPlayers >= 99) {
     return `${game.minPlayers}+`;
   }
-  if (game.minPlayers === game.maxPlayers) {
+  const effectiveMax = getEffectiveMaxPlayers(game);
+  if (game.minPlayers === effectiveMax) {
     return `${game.minPlayers}`;
+  }
+  if (effectiveMax > game.maxPlayers) {
+    return `${game.minPlayers}–${game.maxPlayers} (${effectiveMax} c/exp)`;
   }
   return `${game.minPlayers}–${game.maxPlayers}`;
 }
@@ -45,8 +63,9 @@ export function filterAndSortGames(games: BoardGame[], filters: FilterState): Bo
 
   const filtered = games.filter((g) => {
     if (term) {
+      const expText = g.expansions.flatMap((e) => [e.name, e.summary ?? '', e.difficulty ?? '']);
       const hay = normalizeText(
-        [g.name, g.publisher, g.description, g.notes ?? '', ...g.moods, ...g.expansions].join(' '),
+        [g.name, g.publisher, g.description, g.notes ?? '', ...g.moods, ...expText].join(' '),
       );
       if (!hay.includes(term)) return false;
     }
@@ -54,7 +73,7 @@ export function filterAndSortGames(games: BoardGame[], filters: FilterState): Bo
     if (filters.players !== null) {
       const p = filters.players;
       if (g.minPlayers > p) return false;
-      if (!g.unlimitedPlayers && g.maxPlayers < p) return false;
+      if (!g.unlimitedPlayers && getEffectiveMaxPlayers(g) < p) return false;
     }
 
     if (filters.moods.length > 0) {
@@ -97,7 +116,8 @@ export function filterAndSortGames(games: BoardGame[], filters: FilterState): Bo
     case 'players-desc':
       copy.sort(
         (a, b) =>
-          (b.unlimitedPlayers ? 999 : b.maxPlayers) - (a.unlimitedPlayers ? 999 : a.maxPlayers) ||
+          (b.unlimitedPlayers ? 999 : getEffectiveMaxPlayers(b)) -
+            (a.unlimitedPlayers ? 999 : getEffectiveMaxPlayers(a)) ||
           collator.compare(a.name, b.name),
       );
       break;

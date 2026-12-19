@@ -26,6 +26,15 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
             c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
             c => c.ToList());
 
+        var expansionsConverter = new ValueConverter<List<GameExpansion>, string>(
+            v => JsonSerializer.Serialize(v, JsonOptions),
+            v => DeserializeExpansions(v));
+
+        var expansionsComparer = new ValueComparer<List<GameExpansion>>(
+            (c1, c2) => JsonSerializer.Serialize(c1, JsonOptions) == JsonSerializer.Serialize(c2, JsonOptions),
+            c => JsonSerializer.Serialize(c, JsonOptions).GetHashCode(),
+            c => DeserializeExpansions(JsonSerializer.Serialize(c, JsonOptions)));
+
         modelBuilder.Entity<BoardGame>(entity =>
         {
             entity.ToTable("BoardGames");
@@ -48,8 +57,8 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
 
             entity.Property(x => x.Expansions)
                 .HasColumnName("ExpansionsJson")
-                .HasConversion(stringListConverter)
-                .Metadata.SetValueComparer(stringListComparer);
+                .HasConversion(expansionsConverter)
+                .Metadata.SetValueComparer(expansionsComparer);
         });
 
         modelBuilder.Entity<AdminUser>(entity =>
@@ -60,5 +69,43 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
             entity.Property(x => x.Username).HasMaxLength(80).IsRequired();
             entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
         });
+    }
+
+    public static List<GameExpansion> DeserializeExpansions(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return [];
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                return [];
+
+            var list = new List<GameExpansion>();
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                if (el.ValueKind == JsonValueKind.String)
+                {
+                    var name = el.GetString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(name))
+                        list.Add(new GameExpansion { Name = name });
+                }
+                else if (el.ValueKind == JsonValueKind.Object)
+                {
+                    var item = JsonSerializer.Deserialize<GameExpansion>(el.GetRawText(), JsonOptions);
+                    if (item is not null && !string.IsNullOrWhiteSpace(item.Name))
+                    {
+                        item.Name = item.Name.Trim();
+                        list.Add(item);
+                    }
+                }
+            }
+            return list;
+        }
+        catch
+        {
+            return [];
+        }
     }
 }

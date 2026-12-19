@@ -1,3 +1,14 @@
+export interface GameExpansion {
+  name: string;
+  summary: string | null;
+  imageUrl: string | null;
+  addsPlayers: boolean;
+  newMaxPlayers: number | null;
+  difficulty: string | null;
+  minAge: number | null;
+  durationMinutes: number | null;
+}
+
 export interface BoardGame {
   id: string;
   slug: string;
@@ -10,10 +21,11 @@ export interface BoardGame {
   minAge: number;
   durationMinutes: number | null;
   durationEstimated: boolean;
-  expansions: string[];
+  expansions: GameExpansion[];
   description: string;
   notes: string | null;
   imageUrl: string | null;
+  bggId: number | null;
   isFavorite: boolean;
   playCount: number;
   createdAtUtc: string;
@@ -29,10 +41,11 @@ export interface UpsertBoardGamePayload {
   moods: string[];
   minAge: number;
   durationMinutes: number | null;
-  expansions: string[];
+  expansions: GameExpansion[];
   description: string;
   notes: string | null;
   imageUrl: string | null;
+  bggId?: number | null;
   isFavorite?: boolean;
   playCount?: number;
 }
@@ -55,6 +68,42 @@ export interface AuthSession {
   token: string;
   username: string;
   expiresAtUtc: string;
+}
+
+export interface BggSearchHit {
+  bggId: number;
+  name: string;
+  yearPublished: number | null;
+  thumbnailUrl: string | null;
+  shortDescription: string | null;
+  bggUrl: string;
+}
+
+export interface BggVersion {
+  versionId: number;
+  name: string;
+  yearPublished: number | null;
+  publishers: string[];
+  languages: string[];
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+}
+
+export interface BggGameDetail {
+  bggId: number;
+  name: string;
+  yearPublished: number | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  minAge: number | null;
+  durationMinutes: number | null;
+  shortDescription: string | null;
+  imageUrl: string | null;
+  bggUrl: string;
+  suggestedMoods: string[];
+  publishers: string[];
+  categories: string[];
+  versions: BggVersion[];
 }
 
 export type SortOption =

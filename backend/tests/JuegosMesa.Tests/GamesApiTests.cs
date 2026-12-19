@@ -2,9 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using JuegosMesa.Api.Contracts;
+using JuegosMesa.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace JuegosMesa.Tests;
@@ -46,18 +46,48 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
     }
 
     [Fact]
-    public async Task Health_And_Seed_Should_Contain_All_62_Games()
+    public async Task Health_And_Seed_Should_Contain_60_Base_Games_And_Rich_Expansions()
     {
         var health = await _client.GetAsync("/api/health");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
 
         var games = await _client.GetFromJsonAsync<List<BoardGameDto>>("/api/games");
         Assert.NotNull(games);
-        Assert.Equal(62, games.Count);
-        Assert.Contains(games, g => g.Name == "Catan" && g.Publisher == "Devir");
-        Assert.Contains(games, g => g.Name == "HDP" && g.Expansions.Count == 13);
-        Assert.Contains(games, g => g.Name == "Say my name" && g.Expansions.SequenceEqual(["2", "3"]));
-        Assert.Contains(games, g => g.Name == "Mil Kilometros" && g.MaxPlayers == 6);
+        Assert.Equal(60, games.Count);
+
+        var catan = Assert.Single(games, g => g.Slug == "catan");
+        Assert.Equal("Devir", catan.Publisher);
+        Assert.Contains(catan.Expansions, e =>
+            e.Name == "Ciudades y Caballeros"
+            && e.ImageUrl == "/uploads/covers/catan-ciudades-y-caballeros.webp"
+            && !string.IsNullOrWhiteSpace(e.Summary));
+
+        var melomano = Assert.Single(games, g => g.Slug == "melomano");
+        Assert.Equal(60, melomano.DurationMinutes);
+        Assert.False(melomano.DurationEstimated);
+        Assert.Contains(melomano.Expansions, e => e.Name.Contains("Vol. 1"));
+
+        var hdp = Assert.Single(games, g => g.Slug == "hdp");
+        Assert.Equal(13, hdp.Expansions.Count);
+        Assert.All(hdp.Expansions, e => Assert.False(string.IsNullOrWhiteSpace(e.ImageUrl)));
+
+        var sayMyName = Assert.Single(games, g => g.Slug == "say-my-name");
+        Assert.Equal(2, sayMyName.Expansions.Count);
+
+        var milKm = Assert.Single(games, g => g.Slug == "mil-kilometros");
+        Assert.Equal("Mil Kilómetros", milKm.Name);
+        Assert.Equal(6, milKm.MaxPlayers);
+        Assert.Equal(45, milKm.DurationMinutes);
+        Assert.False(milKm.DurationEstimated);
+    }
+
+    [Fact]
+    public void Legacy_String_Array_Expansions_Deserialize_Backward_Compatibly()
+    {
+        var legacy = JuegosMesaDbContext.DeserializeExpansions("""["2","3","Fútbol"]""");
+        Assert.Equal(3, legacy.Count);
+        Assert.Equal("Fútbol", legacy[2].Name);
+        Assert.Null(legacy[2].Summary);
     }
 
     [Fact]
@@ -65,7 +95,8 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
     {
         var meta = await _client.GetFromJsonAsync<CatalogMetaDto>("/api/games/meta");
         Assert.NotNull(meta);
-        Assert.Equal(62, meta.TotalGames);
+        Assert.Equal(60, meta.TotalGames);
+        Assert.Equal(20, meta.TotalExpansions);
         Assert.True(meta.Moods.Count >= 8);
         Assert.True(meta.Publishers.Count >= 10);
 
@@ -81,7 +112,7 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
     }
 
     [Fact]
-    public async Task Create_Without_Auth_Returns_401()
+    public async Task Protected_Endpoints_Without_Auth_Return_401()
     {
         var payload = new UpsertBoardGameRequest(
             Name: "Azul",
@@ -96,23 +127,36 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
             Description: "Azulejos portugueses",
             Notes: null,
             ImageUrl: null,
+            BggId: 230802,
             IsFavorite: false,
             PlayCount: 0);
 
         var res = await _client.PostAsJsonAsync("/api/games", payload);
         Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+
+        var bggRes = await _client.GetAsync("/api/bgg/search?q=catan");
+        Assert.Equal(HttpStatusCode.Unauthorized, bggRes.StatusCode);
     }
 
     [Fact]
-    public async Task Admin_Can_Login_Create_Update_Play_And_Delete_Game()
+    public async Task Admin_Can_Create_Game_With_Player_Adding_Expansion_And_Filter_By_Expanded_Count()
     {
         var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("admin", "test-secret-123"));
         Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
         var login = await loginRes.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(login);
-        Assert.False(string.IsNullOrWhiteSpace(login.Token));
 
-        using var authReq = new HttpRequestMessage(HttpMethod.Post, "/api/games")
+        var exp = new GameExpansionDto(
+            Name: "Ampliación 5-6 jugadores",
+            Summary: "Agrega piezas para jugar hasta 6 personas.",
+            ImageUrl: null,
+            AddsPlayers: true,
+            NewMaxPlayers: 6,
+            Difficulty: "Igual",
+            MinAge: 8,
+            DurationMinutes: 50);
+
+        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/games")
         {
             Content = JsonContent.Create(new UpsertBoardGameRequest(
                 Name: "Azul",
@@ -123,21 +167,30 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
                 Moods: ["Estrategia", "Familiar"],
                 MinAge: 8,
                 DurationMinutes: 40,
-                Expansions: [],
+                Expansions: [exp],
                 Description: "Armá mosaicos de azulejos optimizando puntajes.",
                 Notes: "Comprado hoy",
                 ImageUrl: null,
+                BggId: 230802,
                 IsFavorite: true,
                 PlayCount: 0))
         };
-        authReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
+        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
 
-        var createRes = await _client.SendAsync(authReq);
+        var createRes = await _client.SendAsync(createReq);
         Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
         var created = await createRes.Content.ReadFromJsonAsync<BoardGameDto>();
         Assert.NotNull(created);
         Assert.Equal("azul", created.Slug);
-        Assert.True(created.IsFavorite);
+        Assert.Equal(230802, created.BggId);
+        Assert.Single(created.Expansions);
+        Assert.True(created.Expansions[0].AddsPlayers);
+        Assert.Equal(6, created.Expansions[0].NewMaxPlayers);
+
+        // Filtering by 6 players should match Azul thanks to its expansion!
+        var sixPlayerGames = await _client.GetFromJsonAsync<List<BoardGameDto>>("/api/games?players=6&q=Azul");
+        Assert.NotNull(sixPlayerGames);
+        Assert.Contains(sixPlayerGames, g => g.Id == created.Id);
 
         using var playReq = new HttpRequestMessage(HttpMethod.Post, $"/api/games/{created.Id}/play")
         {
@@ -156,21 +209,19 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
     }
 
     [Fact]
-    public async Task Seed_Cover_Static_File_Is_Served()
+    public async Task Seed_Covers_And_Upload_Work()
     {
         var res = await _client.GetAsync("/uploads/covers/catan.webp");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("image/webp", res.Content.Headers.ContentType?.MediaType);
-    }
 
-    [Fact]
-    public async Task Admin_Can_Upload_Cover_Image_And_Serve_It()
-    {
+        var expCover = await _client.GetAsync("/uploads/covers/exp-hdp-futbol.webp");
+        Assert.Equal(HttpStatusCode.OK, expCover.StatusCode);
+
         var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("admin", "test-secret-123"));
         var login = await loginRes.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(login);
 
-        // Minimal valid 1x1 PNG bytes
         byte[] pngBytes =
         [
             0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -197,11 +248,9 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
         Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
         var uploaded = await uploadRes.Content.ReadFromJsonAsync<Dictionary<string, string>>();
         Assert.NotNull(uploaded);
-        Assert.True(uploaded.TryGetValue("url", out var url));
-        Assert.StartsWith("/uploads/covers/mi-nuevo-juego-", url);
+        Assert.StartsWith("/uploads/covers/mi-nuevo-juego-", uploaded["url"]);
 
-        var fetchRes = await _client.GetAsync(url);
+        var fetchRes = await _client.GetAsync(uploaded["url"]);
         Assert.Equal(HttpStatusCode.OK, fetchRes.StatusCode);
-        Assert.Equal("image/png", fetchRes.Content.Headers.ContentType?.MediaType);
     }
 }

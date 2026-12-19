@@ -14,7 +14,8 @@ namespace JuegosMesa.Api.Controllers;
 [Route("api/games")]
 public sealed class GamesController(
     JuegosMesaDbContext db,
-    CoverStorageService storage) : ControllerBase
+    CoverStorageService storage,
+    DatabaseInitializer initializer) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<BoardGameDto>>> List(
@@ -41,13 +42,15 @@ public sealed class GamesController(
                 || NormalizeSearch(g.Publisher).Contains(term, StringComparison.Ordinal)
                 || NormalizeSearch(g.Description).Contains(term, StringComparison.Ordinal)
                 || g.Moods.Any(m => NormalizeSearch(m).Contains(term, StringComparison.Ordinal))
-                || g.Expansions.Any(e => NormalizeSearch(e).Contains(term, StringComparison.Ordinal)));
+                || g.Expansions.Any(e =>
+                    NormalizeSearch(e.Name).Contains(term, StringComparison.Ordinal)
+                    || (!string.IsNullOrWhiteSpace(e.Summary) && NormalizeSearch(e.Summary).Contains(term, StringComparison.Ordinal))));
         }
 
         if (players.HasValue && players.Value > 0)
         {
             var p = players.Value;
-            filtered = filtered.Where(g => g.MinPlayers <= p && (g.UnlimitedPlayers || g.MaxPlayers >= p));
+            filtered = filtered.Where(g => g.MinPlayers <= p && (g.UnlimitedPlayers || GetEffectiveMaxPlayers(g) >= p));
         }
 
         if (!string.IsNullOrWhiteSpace(mood))
@@ -90,7 +93,7 @@ public sealed class GamesController(
             "name-desc" => filtered.OrderByDescending(g => g.Name, StringComparer.Create(CultureInfo.GetCultureInfo("es-AR"), true)),
             "duration-asc" => filtered.OrderBy(g => g.DurationMinutes ?? int.MaxValue).ThenBy(g => g.Name),
             "duration-desc" => filtered.OrderByDescending(g => g.DurationMinutes ?? -1).ThenBy(g => g.Name),
-            "players-desc" => filtered.OrderByDescending(g => g.UnlimitedPlayers ? 999 : g.MaxPlayers).ThenBy(g => g.Name),
+            "players-desc" => filtered.OrderByDescending(g => g.UnlimitedPlayers ? 999 : GetEffectiveMaxPlayers(g)).ThenBy(g => g.Name),
             "age-asc" => filtered.OrderBy(g => g.MinAge).ThenBy(g => g.Name),
             "newest" => filtered.OrderByDescending(g => g.CreatedAtUtc),
             "plays-desc" => filtered.OrderByDescending(g => g.PlayCount).ThenBy(g => g.Name),
@@ -161,6 +164,14 @@ public sealed class GamesController(
     }
 
     [Authorize]
+    [HttpPost("sync-catalog")]
+    public async Task<IActionResult> SyncCatalog(CancellationToken ct = default)
+    {
+        var updated = await initializer.ApplySeedUpgradesAsync(force: true, ct);
+        return Ok(new { updated });
+    }
+
+    [Authorize]
     [HttpPost]
     public async Task<ActionResult<BoardGameDto>> Create([FromBody] UpsertBoardGameRequest request, CancellationToken ct = default)
     {
@@ -183,10 +194,11 @@ public sealed class GamesController(
             MinAge = request.MinAge,
             DurationMinutes = request.DurationMinutes,
             DurationEstimated = false,
-            Expansions = CleanList(request.Expansions),
+            Expansions = CleanExpansions(request.Expansions),
             Description = request.Description?.Trim() ?? string.Empty,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
             ImageUrl = CleanImageUrl(request.ImageUrl),
+            BggId = request.BggId is > 0 ? request.BggId : null,
             IsFavorite = request.IsFavorite ?? false,
             PlayCount = Math.Max(0, request.PlayCount ?? 0),
             CreatedAtUtc = now,
@@ -211,8 +223,9 @@ public sealed class GamesController(
         if (entity is null)
             return NotFound();
 
-        var previousImage = entity.ImageUrl;
+        var previousImages = CollectLocalImages(entity);
         var newImage = CleanImageUrl(request.ImageUrl);
+        var newExpansions = CleanExpansions(request.Expansions);
 
         if (!string.Equals(entity.Name, request.Name.Trim(), StringComparison.OrdinalIgnoreCase))
         {
@@ -228,10 +241,11 @@ public sealed class GamesController(
         entity.MinAge = request.MinAge;
         entity.DurationMinutes = request.DurationMinutes;
         entity.DurationEstimated = false;
-        entity.Expansions = CleanList(request.Expansions);
+        entity.Expansions = newExpansions;
         entity.Description = request.Description?.Trim() ?? string.Empty;
         entity.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         entity.ImageUrl = newImage;
+        entity.BggId = request.BggId is > 0 ? request.BggId : null;
         if (request.IsFavorite.HasValue)
             entity.IsFavorite = request.IsFavorite.Value;
         if (request.PlayCount.HasValue)
@@ -240,12 +254,10 @@ public sealed class GamesController(
 
         await db.SaveChangesAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(previousImage) && !string.Equals(previousImage, newImage, StringComparison.OrdinalIgnoreCase))
-        {
-            var stillReferenced = await db.BoardGames.AnyAsync(g => g.ImageUrl == previousImage, ct);
-            if (!stillReferenced)
-                storage.TryDeleteLocalCover(previousImage);
-        }
+        var currentImages = CollectLocalImages(entity);
+        var removed = previousImages.Except(currentImages, StringComparer.OrdinalIgnoreCase).ToList();
+        if (removed.Count > 0)
+            await CleanupOrphanedImagesAsync(removed, ct);
 
         return Ok(BoardGameDto.FromEntity(entity));
     }
@@ -258,16 +270,12 @@ public sealed class GamesController(
         if (entity is null)
             return NotFound();
 
-        var oldImage = entity.ImageUrl;
+        var oldImages = CollectLocalImages(entity);
         db.BoardGames.Remove(entity);
         await db.SaveChangesAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(oldImage))
-        {
-            var stillReferenced = await db.BoardGames.AnyAsync(g => g.ImageUrl == oldImage, ct);
-            if (!stillReferenced)
-                storage.TryDeleteLocalCover(oldImage);
-        }
+        if (oldImages.Count > 0)
+            await CleanupOrphanedImagesAsync(oldImages, ct);
 
         return NoContent();
     }
@@ -303,6 +311,47 @@ public sealed class GamesController(
         return Ok(BoardGameDto.FromEntity(entity));
     }
 
+    private async Task CleanupOrphanedImagesAsync(List<string> candidates, CancellationToken ct)
+    {
+        var allGames = await db.BoardGames.AsNoTracking().ToListAsync(ct);
+        var inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in allGames)
+        {
+            foreach (var img in CollectLocalImages(g))
+                inUse.Add(img);
+        }
+
+        foreach (var img in candidates)
+        {
+            if (!inUse.Contains(img))
+                storage.TryDeleteLocalCover(img);
+        }
+    }
+
+    private static List<string> CollectLocalImages(BoardGame g)
+    {
+        var list = new List<string>();
+        if (!string.IsNullOrWhiteSpace(g.ImageUrl) && g.ImageUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+            list.Add(g.ImageUrl);
+        foreach (var exp in g.Expansions)
+        {
+            if (!string.IsNullOrWhiteSpace(exp.ImageUrl) && exp.ImageUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+                list.Add(exp.ImageUrl);
+        }
+        return list;
+    }
+
+    private static int GetEffectiveMaxPlayers(BoardGame g)
+    {
+        var max = g.MaxPlayers;
+        foreach (var exp in g.Expansions)
+        {
+            if (exp.AddsPlayers && exp.NewMaxPlayers.HasValue && exp.NewMaxPlayers.Value > max)
+                max = exp.NewMaxPlayers.Value;
+        }
+        return max;
+    }
+
     private async Task<string> GenerateUniqueSlugAsync(string name, Guid? excludeId, CancellationToken ct)
     {
         var baseSlug = SlugService.Slugify(name);
@@ -327,6 +376,34 @@ public sealed class GamesController(
             .Select(v => v.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    private static List<GameExpansion> CleanExpansions(List<GameExpansionDto>? items)
+    {
+        if (items is null)
+            return [];
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<GameExpansion>();
+        foreach (var dto in items)
+        {
+            var name = dto.Name?.Trim();
+            if (string.IsNullOrWhiteSpace(name) || !seen.Add(name))
+                continue;
+
+            result.Add(new GameExpansion
+            {
+                Name = name.Length > 140 ? name[..140] : name,
+                Summary = string.IsNullOrWhiteSpace(dto.Summary) ? null : dto.Summary.Trim()[..Math.Min(dto.Summary.Trim().Length, 400)],
+                ImageUrl = CleanImageUrl(dto.ImageUrl),
+                AddsPlayers = dto.AddsPlayers,
+                NewMaxPlayers = dto.AddsPlayers && dto.NewMaxPlayers is > 0 ? dto.NewMaxPlayers : null,
+                Difficulty = string.IsNullOrWhiteSpace(dto.Difficulty) ? null : dto.Difficulty.Trim()[..Math.Min(dto.Difficulty.Trim().Length, 60)],
+                MinAge = dto.MinAge is > 0 ? dto.MinAge : null,
+                DurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null
+            });
+        }
+        return result;
     }
 
     private static string? CleanImageUrl(string? raw)

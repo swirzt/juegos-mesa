@@ -1,4 +1,10 @@
-import type { AuthSession, BoardGame, UpsertBoardGamePayload } from './types';
+import type {
+  AuthSession,
+  BggGameDetail,
+  BggSearchHit,
+  BoardGame,
+  UpsertBoardGamePayload,
+} from './types';
 
 const TOKEN_STORAGE_KEY = 'juegos_mesa_admin_session';
 
@@ -113,6 +119,22 @@ export const api = {
     ),
 
   exportJson: (token: string) => apiRequest<BoardGame[]>('/api/games/export', {}, token),
+
+  bggSearch: (token: string, q: string) =>
+    apiRequest<BggSearchHit[]>(`/api/bgg/search?q=${encodeURIComponent(q)}`, {}, token),
+
+  bggDetail: (token: string, bggId: number) =>
+    apiRequest<BggGameDetail>(`/api/bgg/game/${bggId}`, {}, token),
+
+  uploadCoverFromUrl: (token: string, url: string, nameHint: string) =>
+    apiRequest<{ url: string }>(
+      '/api/uploads/cover-from-url',
+      {
+        method: 'POST',
+        body: JSON.stringify({ url, nameHint }),
+      },
+      token,
+    ),
 
   uploadCover: async (token: string, file: File, nameHint: string): Promise<{ url: string }> => {
     const processed = await compressImageIfLarge(file);

@@ -13,10 +13,11 @@ public sealed class BoardGame
     public int MinAge { get; set; } = 6;
     public int? DurationMinutes { get; set; }
     public bool DurationEstimated { get; set; }
-    public List<string> Expansions { get; set; } = [];
+    public List<GameExpansion> Expansions { get; set; } = [];
     public string Description { get; set; } = string.Empty;
     public string? Notes { get; set; }
     public string? ImageUrl { get; set; }
+    public int? BggId { get; set; }
     public bool IsFavorite { get; set; }
     public int PlayCount { get; set; }
     public DateTime CreatedAtUtc { get; set; }

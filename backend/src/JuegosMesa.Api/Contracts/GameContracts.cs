@@ -3,6 +3,27 @@ using JuegosMesa.Api.Domain;
 
 namespace JuegosMesa.Api.Contracts;
 
+public sealed record GameExpansionDto(
+    string Name,
+    string? Summary,
+    string? ImageUrl,
+    bool AddsPlayers,
+    int? NewMaxPlayers,
+    string? Difficulty,
+    int? MinAge,
+    int? DurationMinutes)
+{
+    public static GameExpansionDto FromEntity(GameExpansion e) => new(
+        e.Name,
+        e.Summary,
+        e.ImageUrl,
+        e.AddsPlayers,
+        e.NewMaxPlayers,
+        e.Difficulty,
+        e.MinAge,
+        e.DurationMinutes);
+}
+
 public sealed record BoardGameDto(
     Guid Id,
     string Slug,
@@ -15,10 +36,11 @@ public sealed record BoardGameDto(
     int MinAge,
     int? DurationMinutes,
     bool DurationEstimated,
-    List<string> Expansions,
+    List<GameExpansionDto> Expansions,
     string Description,
     string? Notes,
     string? ImageUrl,
+    int? BggId,
     bool IsFavorite,
     int PlayCount,
     DateTime CreatedAtUtc,
@@ -36,10 +58,11 @@ public sealed record BoardGameDto(
         g.MinAge,
         g.DurationMinutes,
         g.DurationEstimated,
-        g.Expansions,
+        g.Expansions.Select(GameExpansionDto.FromEntity).ToList(),
         g.Description,
         g.Notes,
         g.ImageUrl,
+        g.BggId,
         g.IsFavorite,
         g.PlayCount,
         g.CreatedAtUtc,
@@ -55,14 +78,19 @@ public sealed record UpsertBoardGameRequest(
     List<string>? Moods,
     [Range(1, 99)] int MinAge,
     [Range(1, 1440)] int? DurationMinutes,
-    List<string>? Expansions,
+    List<GameExpansionDto>? Expansions,
     [StringLength(600)] string? Description,
     [StringLength(1000)] string? Notes,
     [StringLength(500)] string? ImageUrl,
+    int? BggId,
     bool? IsFavorite,
     int? PlayCount);
 
 public sealed record PlayDeltaRequest(int Delta = 1);
+
+public sealed record CoverFromUrlRequest(
+    [Required, StringLength(1000)] string Url,
+    [StringLength(160)] string? NameHint);
 
 public sealed record FacetCountDto(string Name, int Count);
 
@@ -73,3 +101,36 @@ public sealed record CatalogMetaDto(
     int TotalPlays,
     List<FacetCountDto> Moods,
     List<FacetCountDto> Publishers);
+
+public sealed record BggSearchHitDto(
+    int BggId,
+    string Name,
+    int? YearPublished,
+    string? ThumbnailUrl,
+    string? ShortDescription,
+    string BggUrl);
+
+public sealed record BggVersionDto(
+    int VersionId,
+    string Name,
+    int? YearPublished,
+    List<string> Publishers,
+    List<string> Languages,
+    string? ImageUrl,
+    string? ThumbnailUrl);
+
+public sealed record BggGameDetailDto(
+    int BggId,
+    string Name,
+    int? YearPublished,
+    int? MinPlayers,
+    int? MaxPlayers,
+    int? MinAge,
+    int? DurationMinutes,
+    string? ShortDescription,
+    string? ImageUrl,
+    string BggUrl,
+    List<string> SuggestedMoods,
+    List<string> Publishers,
+    List<string> Categories,
+    List<BggVersionDto> Versions);

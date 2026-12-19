@@ -31,6 +31,18 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<IPasswordHasher<AdminUser>, PasswordHasher<AdminUser>>();
 builder.Services.AddScoped<DatabaseInitializer>();
 
+builder.Services.AddHttpClient<BggLookupService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(12);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("JuegosMesaApp/1.0 (+https://github.com/swirzt/juegos-mesa)");
+});
+
+builder.Services.AddHttpClient("CoverDownloader", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("JuegosMesaApp/1.0 (+https://github.com/swirzt/juegos-mesa)");
+});
+
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "DEV_ONLY_CHANGE_IN_PRODUCTION_MIN_32_CHARS_KEY!";
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "juegos-mesa-api";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "juegos-mesa-web";

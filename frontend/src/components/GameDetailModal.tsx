@@ -4,12 +4,15 @@ import {
   Cake,
   Clock,
   Dices,
+  ExternalLink,
+  Gauge,
   Layers,
   Pencil,
   Sparkles,
   Star,
   StickyNote,
   Trash2,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -90,6 +93,16 @@ export function GameDetailModal({
               {game.playCount > 0 && (
                 <span className="detail-plays">· {game.playCount} {game.playCount === 1 ? 'partida' : 'partidas'}</span>
               )}
+              {game.bggId && (
+                <a
+                  href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="bgg-ext-link"
+                >
+                  · BGG <ExternalLink size={12} />
+                </a>
+              )}
             </div>
 
             <h2 id="detail-title" className="detail-title">
@@ -138,11 +151,43 @@ export function GameDetailModal({
                   <Layers size={15} />
                   Expansiones que tengo ({game.expansions.length})
                 </h4>
-                <div className="expansion-tags">
+                <div className="expansions-cards-list">
                   {game.expansions.map((exp) => (
-                    <span key={exp} className="expansion-tag">
-                      {exp}
-                    </span>
+                    <div key={exp.name} className="expansion-card">
+                      {exp.imageUrl && (
+                        <div className="expansion-card-thumb">
+                          <img src={exp.imageUrl} alt={exp.name} loading="lazy" />
+                        </div>
+                      )}
+                      <div className="expansion-card-body">
+                        <div className="expansion-card-head">
+                          <strong>{exp.name}</strong>
+                          <div className="expansion-meta-pills">
+                            {exp.addsPlayers && (
+                              <span className="exp-meta-pill accent">
+                                <UserPlus size={11} />
+                                {exp.newMaxPlayers ? `Hasta ${exp.newMaxPlayers} jug.` : '+ jugadores'}
+                              </span>
+                            )}
+                            {exp.difficulty && (
+                              <span className="exp-meta-pill">
+                                <Gauge size={11} />
+                                {exp.difficulty}
+                              </span>
+                            )}
+                            {exp.minAge && exp.minAge !== game.minAge && (
+                              <span className="exp-meta-pill">{exp.minAge}+</span>
+                            )}
+                            {exp.durationMinutes && exp.durationMinutes !== game.durationMinutes && (
+                              <span className="exp-meta-pill">
+                                <Clock size={11} /> {exp.durationMinutes} min
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {exp.summary && <p className="expansion-card-summary">{exp.summary}</p>}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>

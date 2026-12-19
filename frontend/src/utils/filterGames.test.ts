@@ -20,10 +20,22 @@ const SAMPLE: BoardGame[] = [
     minAge: 10,
     durationMinutes: 120,
     durationEstimated: false,
-    expansions: [],
+    expansions: [
+      {
+        name: 'Ampliación 5-6 jugadores',
+        summary: 'Permite jugar hasta 6 personas.',
+        imageUrl: null,
+        addsPlayers: true,
+        newMaxPlayers: 6,
+        difficulty: 'Igual',
+        minAge: 10,
+        durationMinutes: 120,
+      },
+    ],
     description: 'Negociá recursos en la isla.',
     notes: null,
     imageUrl: '/uploads/covers/catan.webp',
+    bggId: 13,
     isFavorite: true,
     playCount: 5,
     createdAtUtc: '2026-01-01T00:00:00Z',
@@ -41,10 +53,22 @@ const SAMPLE: BoardGame[] = [
     minAge: 18,
     durationMinutes: 60,
     durationEstimated: false,
-    expansions: ['2', '3', 'Fútbol'],
+    expansions: [
+      {
+        name: 'Fútbol',
+        summary: 'Expansión temática futbolera.',
+        imageUrl: '/uploads/covers/exp-hdp-futbol.webp',
+        addsPlayers: false,
+        newMaxPlayers: null,
+        difficulty: 'Picante +18',
+        minAge: 18,
+        durationMinutes: null,
+      },
+    ],
     description: 'Humor negro sin filtro.',
     notes: null,
     imageUrl: '/uploads/covers/hdp.webp',
+    bggId: null,
     isFavorite: false,
     playCount: 10,
     createdAtUtc: '2026-01-02T00:00:00Z',
@@ -66,6 +90,7 @@ const SAMPLE: BoardGame[] = [
     description: 'Preguntas de cultura general.',
     notes: null,
     imageUrl: '/uploads/covers/erudito.webp',
+    bggId: null,
     isFavorite: false,
     playCount: 2,
     createdAtUtc: '2026-01-03T00:00:00Z',
@@ -74,13 +99,16 @@ const SAMPLE: BoardGame[] = [
 ];
 
 describe('filterAndSortGames', () => {
-  it('filters by player count including unlimited games', () => {
-    const res = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, players: 15 });
-    expect(res.map((g) => g.slug)).toEqual(['erudito']);
+  it('filters by player count including unlimited games and player-adding expansions', () => {
+    const fifteen = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, players: 15 });
+    expect(fifteen.map((g) => g.slug)).toEqual(['erudito']);
+
+    const six = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, players: 6 });
+    expect(six.map((g) => g.slug)).toEqual(['catan', 'erudito', 'hdp']);
   });
 
-  it('searches accent-insensitively across expansions and publisher', () => {
-    const res = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, q: 'futbol' });
+  it('searches accent-insensitively across expansion names and summaries', () => {
+    const res = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, q: 'futbolera' });
     expect(res.map((g) => g.slug)).toEqual(['hdp']);
   });
 
@@ -92,8 +120,8 @@ describe('filterAndSortGames', () => {
     expect(adult.map((g) => g.slug)).toEqual(['hdp']);
   });
 
-  it('formats players and computes facets', () => {
-    expect(formatPlayers(SAMPLE[0])).toBe('3–4');
+  it('formats players with expansion cap and computes facets', () => {
+    expect(formatPlayers(SAMPLE[0])).toBe('3–4 (6 c/exp)');
     expect(formatPlayers(SAMPLE[2])).toBe('2+');
 
     const facets = computeFacets(SAMPLE);
