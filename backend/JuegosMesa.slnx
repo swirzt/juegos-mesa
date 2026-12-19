@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JuegosMesa.Api/JuegosMesa.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JuegosMesa.Tests/JuegosMesa.Tests.csproj" />
+  </Folder>
+</Solution>

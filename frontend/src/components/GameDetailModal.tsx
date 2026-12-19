@@ -1,0 +1,215 @@
+import { useEffect, useState } from 'react';
+import {
+  Building2,
+  Cake,
+  Clock,
+  Dices,
+  Layers,
+  Pencil,
+  Sparkles,
+  Star,
+  StickyNote,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import type { BoardGame } from '../types';
+import { formatDuration, formatPlayers, moodToneClass } from '../utils/filterGames';
+
+interface GameDetailModalProps {
+  game: BoardGame | null;
+  isAdmin: boolean;
+  onClose: () => void;
+  onEdit: (game: BoardGame) => void;
+  onDelete: (game: BoardGame) => Promise<void>;
+  onToggleFavorite: (game: BoardGame) => Promise<void>;
+  onRecordPlay: (game: BoardGame, delta: number) => Promise<void>;
+}
+
+export function GameDetailModal({
+  game,
+  isAdmin,
+  onClose,
+  onEdit,
+  onDelete,
+  onToggleFavorite,
+  onRecordPlay,
+}: GameDetailModalProps) {
+  const [imgBroken, setImgBroken] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setImgBroken(false);
+    setConfirmDelete(false);
+  }, [game?.id]);
+
+  useEffect(() => {
+    if (!game) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [game, onClose]);
+
+  if (!game) return null;
+
+  const handleAction = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div className="modal-card detail-modal" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">
+          <X size={20} />
+        </button>
+
+        <div className="detail-layout">
+          <div className="detail-cover">
+            {game.imageUrl && !imgBroken ? (
+              <img src={game.imageUrl} alt={`Portada de ${game.name}`} onError={() => setImgBroken(true)} />
+            ) : (
+              <div className="cover-placeholder large">
+                <Sparkles size={40} />
+                <span>{game.name}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="detail-content">
+            <div className="detail-eyebrow">
+              <Building2 size={14} />
+              <span>{game.publisher}</span>
+              {game.playCount > 0 && (
+                <span className="detail-plays">· {game.playCount} {game.playCount === 1 ? 'partida' : 'partidas'}</span>
+              )}
+            </div>
+
+            <h2 id="detail-title" className="detail-title">
+              {game.name}
+            </h2>
+
+            {game.moods.length > 0 && (
+              <div className="mood-list detail-moods">
+                {game.moods.map((m) => (
+                  <span key={m} className={`mood-pill ${moodToneClass(m)}`}>
+                    {m}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="detail-specs">
+              <div className="spec-box">
+                <Users size={18} />
+                <div>
+                  <span className="spec-label">Jugadores</span>
+                  <strong>{formatPlayers(game)}</strong>
+                </div>
+              </div>
+              <div className="spec-box">
+                <Clock size={18} />
+                <div>
+                  <span className="spec-label">Duración</span>
+                  <strong>{formatDuration(game)}</strong>
+                </div>
+              </div>
+              <div className="spec-box">
+                <Cake size={18} />
+                <div>
+                  <span className="spec-label">Edad mínima</span>
+                  <strong>{game.minAge}+ años</strong>
+                </div>
+              </div>
+            </div>
+
+            {game.description && <p className="detail-description">{game.description}</p>}
+
+            {game.expansions.length > 0 && (
+              <div className="detail-section">
+                <h4 className="detail-section-title">
+                  <Layers size={15} />
+                  Expansiones que tengo ({game.expansions.length})
+                </h4>
+                <div className="expansion-tags">
+                  {game.expansions.map((exp) => (
+                    <span key={exp} className="expansion-tag">
+                      {exp}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {game.notes && (
+              <div className="detail-section detail-notes">
+                <h4 className="detail-section-title">
+                  <StickyNote size={15} />
+                  Notas
+                </h4>
+                <p>{game.notes}</p>
+              </div>
+            )}
+
+            {isAdmin && (
+              <div className="detail-admin-bar">
+                <button
+                  type="button"
+                  className={`btn btn-ghost ${game.isFavorite ? 'is-fav-active' : ''}`}
+                  disabled={busy}
+                  onClick={() => handleAction(() => onToggleFavorite(game))}
+                >
+                  <Star size={16} fill={game.isFavorite ? 'currentColor' : 'none'} />
+                  {game.isFavorite ? 'Favorito' : 'Marcar favorito'}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() => handleAction(() => onRecordPlay(game, 1))}
+                >
+                  <Dices size={16} />
+                  +1 partida
+                </button>
+
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onEdit(game)}>
+                  <Pencil size={15} />
+                  Editar
+                </button>
+
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger-ghost"
+                    disabled={busy}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 size={15} />
+                    Eliminar
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={busy}
+                    onClick={() => handleAction(() => onDelete(game))}
+                  >
+                    ¿Confirmar borrado?
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

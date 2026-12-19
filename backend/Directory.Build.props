@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- El repositorio utiliza git SHA-256; SourceLink GitHub espera hashes SHA-1 -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

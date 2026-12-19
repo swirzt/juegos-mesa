@@ -1,0 +1,25 @@
+# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Frontend / Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Local runtime data & secrets
+docker/.env
+docker/backups/
+backend/src/JuegosMesa.Api/uploads/
+*.db
+*.sqlite*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

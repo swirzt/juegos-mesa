@@ -1,0 +1,1169 @@
+[
+  {
+    "slug": "ahorcado",
+    "name": "Ahorcado",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Top Toys",
+    "moods": [
+      "Familiar",
+      "Palabras"
+    ],
+    "minAge": 6,
+    "durationMinutes": 15,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "El clásico juego de adivinar la palabra secreta letra por letra antes de completar el dibujo.",
+    "imageUrl": "/uploads/covers/ahorcado.webp"
+  },
+  {
+    "slug": "arma-palabras",
+    "name": "Arma Palabras",
+    "minPlayers": 1,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Bontus",
+    "moods": [
+      "Familiar",
+      "Palabras",
+      "Rapidez"
+    ],
+    "minAge": 6,
+    "durationMinutes": 20,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Formá palabras con letras y consignas a contrarreloj para sumar más puntos que el resto.",
+    "imageUrl": "/uploads/covers/arma-palabras.webp"
+  },
+  {
+    "slug": "arquitectura",
+    "name": "Arquitectura",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Gen X",
+    "moods": [
+      "Estrategia",
+      "Cartas"
+    ],
+    "minAge": 8,
+    "durationMinutes": 45,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Construí tu ciudad calle a calle usando cartas de edificios con efectos que potencian o sabotean a los vecinos.",
+    "imageUrl": "/uploads/covers/arquitectura.jpg"
+  },
+  {
+    "slug": "backgammon",
+    "name": "Backgammon",
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "unlimitedPlayers": false,
+    "publisher": "Viaggio",
+    "moods": [
+      "Estrategia",
+      "Familiar"
+    ],
+    "minAge": 10,
+    "durationMinutes": 30,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Clásico duelo táctico de tablero y dados donde ganás sacando todas tus fichas antes que tu rival.",
+    "imageUrl": "/uploads/covers/backgammon.webp"
+  },
+  {
+    "slug": "bla-bla-bla",
+    "name": "Bla Bla Bla",
+    "minPlayers": 4,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Juegos Pitágoras",
+    "moods": [
+      "Party",
+      "Palabras"
+    ],
+    "minAge": 10,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Juego de ingenio y elocuencia donde tenés que conectar ideas, improvisar y convencer a la mesa.",
+    "imageUrl": "/uploads/covers/bla-bla-bla.webp"
+  },
+  {
+    "slug": "blind-jack",
+    "name": "Blind Jack",
+    "minPlayers": 2,
+    "maxPlayers": 12,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Party",
+      "Cartas",
+      "Casual"
+    ],
+    "minAge": 14,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Un blackjack al revés donde ves las cartas de todos menos la tuya y tenés que leer las caras para plantarte o arriesgar.",
+    "imageUrl": "/uploads/covers/blind-jack.webp"
+  },
+  {
+    "slug": "caca",
+    "name": "Caca",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Party",
+      "Cartas",
+      "Casual"
+    ],
+    "minAge": 10,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Cartas rápidas y caóticas donde intentás no tapar el inodoro mientras les dejás el desastre a los demás.",
+    "imageUrl": "/uploads/covers/caca.webp"
+  },
+  {
+    "slug": "cantalo-si-te-encanta",
+    "name": "Cantalo Si te encanta",
+    "minPlayers": 4,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "ToyCo",
+    "moods": [
+      "Party",
+      "Trivia"
+    ],
+    "minAge": 14,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Desafío musical para cantar, tararear y adivinar canciones a los gritos en equipo.",
+    "imageUrl": "/uploads/covers/cantalo-si-te-encanta.webp"
+  },
+  {
+    "slug": "catan",
+    "name": "Catan",
+    "minPlayers": 3,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Devir",
+    "moods": [
+      "Estrategia",
+      "Familiar"
+    ],
+    "minAge": 10,
+    "durationMinutes": 120,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Negociá madera, ladrillo, trigo, oveja y piedra para colonizar la isla y llegar primero a 10 puntos.",
+    "imageUrl": "/uploads/covers/catan.webp"
+  },
+  {
+    "slug": "catan-ciudades-y-caballeros",
+    "name": "Catan Ciudades y Caballeros",
+    "minPlayers": 3,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Devir",
+    "moods": [
+      "Estrategia"
+    ],
+    "minAge": 12,
+    "durationMinutes": 120,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "La gran expansión estratégica de Catan: desarrollá metrópolis, reclutá caballeros y defendé la isla de los bárbaros.",
+    "imageUrl": "/uploads/covers/catan-ciudades-y-caballeros.webp"
+  },
+  {
+    "slug": "count-up",
+    "name": "Count Up",
+    "minPlayers": 3,
+    "maxPlayers": 7,
+    "unlimitedPlayers": false,
+    "publisher": "Maldón",
+    "moods": [
+      "Casual",
+      "Cartas",
+      "Rapidez"
+    ],
+    "minAge": 6,
+    "durationMinutes": 10,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Juego ágil de cartas y cálculo mental para jugar en cualquier lado en rondas de 10 minutos.",
+    "imageUrl": "/uploads/covers/count-up.webp"
+  },
+  {
+    "slug": "dany",
+    "name": "Dany",
+    "minPlayers": 3,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Deducción",
+      "Party"
+    ],
+    "minAge": 16,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Comunicá recuerdos con cartas surrealistas mientras el infiltrado intenta sabotear la mente de Dany.",
+    "imageUrl": "/uploads/covers/dany.webp"
+  },
+  {
+    "slug": "de-papas-a-pinguinos",
+    "name": "De papas a pingüinos",
+    "minPlayers": 2,
+    "maxPlayers": 10,
+    "unlimitedPlayers": false,
+    "publisher": "Bontus",
+    "moods": [
+      "Familiar",
+      "Casual",
+      "Palabras"
+    ],
+    "minAge": 7,
+    "durationMinutes": 20,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Asociá imágenes, inventá conexiones insólitas y dispará la imaginación en grupo con múltiples modos de juego.",
+    "imageUrl": "/uploads/covers/de-papas-a-pinguinos.jpg"
+  },
+  {
+    "slug": "decisiones-de-mierda",
+    "name": "Decisiones de mierda",
+    "minPlayers": 5,
+    "maxPlayers": 30,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Picante +18",
+      "Party"
+    ],
+    "minAge": 18,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Dilemas incómodos y absurdos donde hay que votar qué harían tus amigos y defender elecciones indefendibles.",
+    "imageUrl": "/uploads/covers/decisiones-de-mierda.webp"
+  },
+  {
+    "slug": "derby",
+    "name": "Derby",
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Maldón",
+    "moods": [
+      "Familiar",
+      "Estrategia"
+    ],
+    "minAge": 10,
+    "durationMinutes": 40,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Carreras de caballos, apuestas y maniobras tácticas para llegar a la meta con la mayor fortuna.",
+    "imageUrl": "/uploads/covers/derby.webp"
+  },
+  {
+    "slug": "diccionario-lateral",
+    "name": "Diccionario Lateral",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Juegos Pitágoras",
+    "moods": [
+      "Palabras",
+      "Deducción"
+    ],
+    "minAge": 10,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Inventá definiciones creíbles para palabras rarísimas y descubrí cuál es la verdadera del diccionario.",
+    "imageUrl": "/uploads/covers/diccionario-lateral.webp"
+  },
+  {
+    "slug": "dice-colony",
+    "name": "Dice Colony",
+    "minPlayers": 1,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Estrategia"
+    ],
+    "minAge": 14,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Roll & write espacial donde tirás dados de colores para explorar, gestionar recursos y terraformar un planeta.",
+    "imageUrl": "/uploads/covers/dice-colony.jpg"
+  },
+  {
+    "slug": "erudito",
+    "name": "Erudito",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Maldón",
+    "moods": [
+      "Trivia",
+      "Familiar"
+    ],
+    "minAge": 15,
+    "durationMinutes": 60,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Trivia de cultura general con preguntas pensadas en Argentina para demostrar cuánto sabés de todo un poco.",
+    "imageUrl": "/uploads/covers/erudito.webp"
+  },
+  {
+    "slug": "ese-juego-de-los-sonidos",
+    "name": "Ese juego de los sonidos",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Extended Play",
+    "moods": [
+      "Party",
+      "Casual"
+    ],
+    "minAge": 14,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Hacé que tu equipo adivine palabras usando únicamente ruidos y efectos sonoros, sin hablar ni hacer mímica.",
+    "imageUrl": "/uploads/covers/ese-juego-de-los-sonidos.webp"
+  },
+  {
+    "slug": "esquinados",
+    "name": "Esquinados",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "unlimitedPlayers": false,
+    "publisher": "Maldón",
+    "moods": [
+      "Casual",
+      "Rapidez",
+      "Familiar"
+    ],
+    "minAge": 7,
+    "durationMinutes": 10,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Juego veloz de observación y coincidencia de colores y formas en las esquinas de cada carta.",
+    "imageUrl": "/uploads/covers/esquinados.webp"
+  },
+  {
+    "slug": "este-no-es-un-juego-de-trivia",
+    "name": "Este no es un juego de trivia",
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Trivia",
+      "Party",
+      "Casual"
+    ],
+    "minAge": 12,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "No hace falta saber el dato exacto: estimá, arriesgá y apostá a qué tan cerca estuvo la mesa.",
+    "imageUrl": "/uploads/covers/este-no-es-un-juego-de-trivia.webp"
+  },
+  {
+    "slug": "exploding-kittens",
+    "name": "Exploding Kittens",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "unlimitedPlayers": false,
+    "publisher": "Exploding Kittens",
+    "moods": [
+      "Cartas",
+      "Party",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Ruleta rusa gatuna con cartas de acción para esquivar, desactivar o pasarle un gato explosivo al siguiente.",
+    "imageUrl": "/uploads/covers/exploding-kittens.jpg"
+  },
+  {
+    "slug": "exploding-kittens-party",
+    "name": "Exploding Kittens Party",
+    "minPlayers": 2,
+    "maxPlayers": 10,
+    "unlimitedPlayers": false,
+    "publisher": "Exploding Kittens",
+    "moods": [
+      "Cartas",
+      "Party"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [
+      "Imploding",
+      "Streaking",
+      "Barking"
+    ],
+    "description": "Versión Party de Exploding Kittens para hasta 10 jugadores, potenciada con expansiones y caos garantizado.",
+    "imageUrl": "/uploads/covers/exploding-kittens-party.png"
+  },
+  {
+    "slug": "fase-10",
+    "name": "Fase 10",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Mattel",
+    "moods": [
+      "Cartas",
+      "Familiar"
+    ],
+    "minAge": 7,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Clásico juego de cartas tipo rummy donde competís por completar 10 fases de escaleras y sets antes que nadie.",
+    "imageUrl": "/uploads/covers/fase-10.webp"
+  },
+  {
+    "slug": "fase-10-flip",
+    "name": "Fase 10 Flip",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Mattel",
+    "moods": [
+      "Cartas",
+      "Familiar"
+    ],
+    "minAge": 7,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Variante con cartas doble faz que se dan vuelta a mitad de ronda cambiando colores, comodines y estrategia.",
+    "imageUrl": "/uploads/covers/fase-10-flip.png"
+  },
+  {
+    "slug": "figo",
+    "name": "Figo",
+    "minPlayers": 3,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Maldón",
+    "moods": [
+      "Casual",
+      "Familiar",
+      "Party"
+    ],
+    "minAge": 8,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Juego de cartas y observación futbolera/familiar ideal para juntadas rápidas con mucha interacción.",
+    "imageUrl": "/uploads/covers/figo.webp"
+  },
+  {
+    "slug": "game-of-trains",
+    "name": "Game of trains",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Cartas",
+      "Estrategia",
+      "Casual"
+    ],
+    "minAge": 8,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Ordená los vagones de tu tren de menor a mayor aprovechando poderes especiales antes que tus rivales.",
+    "imageUrl": "/uploads/covers/game-of-trains.webp"
+  },
+  {
+    "slug": "hdp",
+    "name": "HDP",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Picante +18",
+      "Party",
+      "Cartas"
+    ],
+    "minAge": 18,
+    "durationMinutes": 60,
+    "durationEstimated": false,
+    "expansions": [
+      "0",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "Religión",
+      "Política",
+      "Fútbol",
+      "Sexo",
+      "Sexo 2"
+    ],
+    "description": "Hasta Donde Puedas: humor negro sin filtro para combinar preguntas y respuestas políticamente incorrectas.",
+    "imageUrl": "/uploads/covers/hdp.webp"
+  },
+  {
+    "slug": "hdp-dibujame",
+    "name": "HDP Dibujame",
+    "minPlayers": 4,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Picante +18",
+      "Party"
+    ],
+    "minAge": 18,
+    "durationMinutes": 45,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "La versión de dibujo del HDP: ilustrá conceptos zarpados a contrarreloj para que el resto adivine.",
+    "imageUrl": "/uploads/covers/hdp-dibujame.webp"
+  },
+  {
+    "slug": "hues-and-cues",
+    "name": "Hues and Cues",
+    "minPlayers": 3,
+    "maxPlayers": 10,
+    "unlimitedPlayers": false,
+    "publisher": "The Op Games",
+    "moods": [
+      "Casual",
+      "Party",
+      "Familiar"
+    ],
+    "minAge": 8,
+    "durationMinutes": 40,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Describí uno de los 480 tonos del tablero usando solo una o dos palabras para que los demás acierten el color.",
+    "imageUrl": "/uploads/covers/hues-and-cues.webp"
+  },
+  {
+    "slug": "isla-desafio",
+    "name": "Isla Desafio",
+    "minPlayers": 4,
+    "maxPlayers": 30,
+    "unlimitedPlayers": false,
+    "publisher": "Juegos Pitágoras",
+    "moods": [
+      "Party",
+      "Familiar"
+    ],
+    "minAge": 8,
+    "durationMinutes": 40,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Pruebas grupales, ingenio y desafíos variados para competir en equipos grandes y divertirse sin parar.",
+    "imageUrl": "/uploads/covers/isla-desafio.webp"
+  },
+  {
+    "slug": "jodete",
+    "name": "Jodete",
+    "minPlayers": 2,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Nupro",
+    "moods": [
+      "Cartas",
+      "Casual",
+      "Familiar"
+    ],
+    "minAge": 6,
+    "durationMinutes": 15,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "El clásico juego de cartas para quedarse sin mano tirando cartas especiales para complicarle la vida al rival.",
+    "imageUrl": "/uploads/covers/jodete.webp"
+  },
+  {
+    "slug": "kienparake",
+    "name": "KienParake",
+    "minPlayers": 3,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Party",
+      "Casual"
+    ],
+    "minAge": 8,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Cooperativo de votación donde todo el grupo debe ponerse de acuerdo en qué personaje absurdo encaja con cada consigna.",
+    "imageUrl": "/uploads/covers/kienparake.webp"
+  },
+  {
+    "slug": "lideres-de-euphoria",
+    "name": "Lideres de Euphoria",
+    "minPlayers": 4,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Deducción",
+      "Party"
+    ],
+    "minAge": 13,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Roles ocultos con armas y lealtades secretas donde tenés que identificar a tus aliados y derrotar al bando rival.",
+    "imageUrl": "/uploads/covers/lideres-de-euphoria.webp"
+  },
+  {
+    "slug": "little-secret",
+    "name": "Little Secret",
+    "minPlayers": 4,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Deducción",
+      "Palabras",
+      "Party"
+    ],
+    "minAge": 10,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Cada jugador da una pista sobre su palabra secreta para desenmascarar a los infiltrados sin delatar la clave.",
+    "imageUrl": "/uploads/covers/little-secret.webp"
+  },
+  {
+    "slug": "mada",
+    "name": "Mada",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Cartas",
+      "Casual",
+      "Familiar"
+    ],
+    "minAge": 6,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Tienta a la suerte en Madagascar acumulando tunas en tu pila sin arriesgar de más y perder toda la ronda.",
+    "imageUrl": "/uploads/covers/mada.webp"
+  },
+  {
+    "slug": "masomenos",
+    "name": "Masomenos",
+    "minPlayers": 4,
+    "maxPlayers": 9,
+    "unlimitedPlayers": false,
+    "publisher": "Maldón",
+    "moods": [
+      "Party",
+      "Trivia",
+      "Casual"
+    ],
+    "minAge": 14,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Ordená y estimá datos curiosos y escalas de todo tipo debatiendo con tu equipo qué va más arriba o más abajo.",
+    "imageUrl": "/uploads/covers/masomenos.webp"
+  },
+  {
+    "slug": "melomano",
+    "name": "Melómano",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Maldón",
+    "moods": [
+      "Trivia",
+      "Party"
+    ],
+    "minAge": 15,
+    "durationMinutes": 45,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "El gran juego musical de Maldón: reconocé canciones, bandas, letras y curiosidades de todas las épocas.",
+    "imageUrl": "/uploads/covers/melomano.webp"
+  },
+  {
+    "slug": "melomano-vol-1",
+    "name": "Melómano Vol 1",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Maldón",
+    "moods": [
+      "Trivia",
+      "Party"
+    ],
+    "minAge": 15,
+    "durationMinutes": 45,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Expansión Volumen 1 de El Melómano con un mazo nuevo de canciones en español para seguir desafiando oídos.",
+    "imageUrl": "/uploads/covers/melomano-vol-1.webp"
+  },
+  {
+    "slug": "mil-kilometros",
+    "name": "Mil Kilometros",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "ToyCo",
+    "moods": [
+      "Cartas",
+      "Familiar"
+    ],
+    "minAge": 8,
+    "durationMinutes": 40,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Clásica carrera rutera de cartas (2, 3, 4 o 6 jugadores) sorteando pinchaduras, semáforos y falta de nafta.",
+    "imageUrl": "/uploads/covers/mil-kilometros.webp"
+  },
+  {
+    "slug": "mimic-octopus",
+    "name": "Mimic octopus",
+    "minPlayers": 4,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Deducción",
+      "Party"
+    ],
+    "minAge": 14,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Representá tu consigna secreta con sutileza mientras conversan para descubrir quiénes son de tu equipo sin delatarte.",
+    "imageUrl": "/uploads/covers/mimic-octopus.webp"
+  },
+  {
+    "slug": "munchkin-warhammer",
+    "name": "Munchkin Warhammer",
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Estrategia",
+      "Cartas"
+    ],
+    "minAge": 15,
+    "durationMinutes": 90,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Pateá puertas, peleá contra monstruos de Warhammer 40.000, robá tesoros y traicioná a tus amigos para llegar al nivel 10.",
+    "imageUrl": "/uploads/covers/munchkin-warhammer.webp"
+  },
+  {
+    "slug": "oceanos-de-papel",
+    "name": "Oceanos de papel",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Cartas",
+      "Estrategia",
+      "Casual"
+    ],
+    "minAge": 8,
+    "durationMinutes": 30,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Armá combos marinos de origami, robá cartas y decidí el momento justo para cerrar la ronda o apostar por más.",
+    "imageUrl": "/uploads/covers/oceanos-de-papel.webp"
+  },
+  {
+    "slug": "odin",
+    "name": "Odin",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Cartas",
+      "Casual",
+      "Familiar"
+    ],
+    "minAge": 6,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Juego de cartas vikingo adictivo y minimalista: superá la jugada anterior y vaciá tu mano antes que el resto.",
+    "imageUrl": "/uploads/covers/odin.webp"
+  },
+  {
+    "slug": "pocas-pistas",
+    "name": "Pocas pistas",
+    "minPlayers": 3,
+    "maxPlayers": 10,
+    "unlimitedPlayers": false,
+    "publisher": "Bontus",
+    "moods": [
+      "Palabras",
+      "Familiar",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 25,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Adiviná el concepto secreto usando la menor cantidad posible de pistas precisas.",
+    "imageUrl": "/uploads/covers/pocas-pistas.webp"
+  },
+  {
+    "slug": "polilla-tramposa",
+    "name": "Polilla Tramposa",
+    "minPlayers": 3,
+    "maxPlayers": 5,
+    "unlimitedPlayers": false,
+    "publisher": "Devir",
+    "moods": [
+      "Cartas",
+      "Party",
+      "Familiar"
+    ],
+    "minAge": 7,
+    "durationMinutes": 25,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "El juego donde hacer trampa para esconder tus cartas está permitido... siempre que la chinche guardiana no te descubra.",
+    "imageUrl": "/uploads/covers/polilla-tramposa.webp"
+  },
+  {
+    "slug": "proxima-estacion-londres",
+    "name": "Próxima estación londres",
+    "minPlayers": 1,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Estrategia",
+      "Familiar"
+    ],
+    "minAge": 8,
+    "durationMinutes": 25,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Flip & write de lápices de colores donde diseñás las 4 líneas del subte de Londres optimizando cruces y barrios.",
+    "imageUrl": "/uploads/covers/proxima-estacion-londres.webp"
+  },
+  {
+    "slug": "quoridor",
+    "name": "Quoridor",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Pucket",
+    "moods": [
+      "Estrategia",
+      "Familiar"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Abstracto brillante de madera: avanzá tu peón hasta el lado opuesto o colocá paredes para armarle un laberinto al rival.",
+    "imageUrl": "/uploads/covers/quoridor.webp"
+  },
+  {
+    "slug": "rapigrama",
+    "name": "Rapigrama",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Ruibal",
+    "moods": [
+      "Palabras",
+      "Rapidez",
+      "Familiar"
+    ],
+    "minAge": 8,
+    "durationMinutes": 20,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Tirá los dados con letras y armá palabras cruzadas lo más rápido posible antes de que se termine el tiempo.",
+    "imageUrl": "/uploads/covers/rapigrama.webp"
+  },
+  {
+    "slug": "ruckus",
+    "name": "Ruckus",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Cartas",
+      "Rapidez",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 10,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Frenético juego de cartas sin turnos donde todos bajan colecciones y se roban mazos en tiempo real.",
+    "imageUrl": "/uploads/covers/ruckus.webp"
+  },
+  {
+    "slug": "say-my-name",
+    "name": "Say my name",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Casual",
+      "Party",
+      "Palabras"
+    ],
+    "minAge": 15,
+    "durationMinutes": 75,
+    "durationEstimated": false,
+    "expansions": [
+      "2",
+      "3"
+    ],
+    "description": "Tres rondas memorables con el mismo mazo de personajes: descripción libre, una sola palabra y pura mímica.",
+    "imageUrl": "/uploads/covers/say-my-name.webp"
+  },
+  {
+    "slug": "scrabble-dash",
+    "name": "Scrabble Dash",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "Mattel",
+    "moods": [
+      "Palabras",
+      "Cartas",
+      "Rapidez"
+    ],
+    "minAge": 10,
+    "durationMinutes": 20,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Versión veloz de Scrabble en formato cartas para cumplir desafíos de palabras antes que el resto.",
+    "imageUrl": "/uploads/covers/scrabble-dash.webp"
+  },
+  {
+    "slug": "sentiende",
+    "name": "Sentiende",
+    "minPlayers": 2,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Juegos Pitágoras",
+    "moods": [
+      "Party",
+      "Palabras",
+      "Familiar"
+    ],
+    "minAge": 7,
+    "durationMinutes": 60,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Expresión, ingenio y pistas creativas en equipo para hacerse entender bajo reglas cada vez más divertidas.",
+    "imageUrl": "/uploads/covers/sentiende.webp"
+  },
+  {
+    "slug": "sospechosos-inusuales",
+    "name": "Sospechosos Inusuales",
+    "minPlayers": 3,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Buró",
+    "moods": [
+      "Deducción",
+      "Party"
+    ],
+    "minAge": 14,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Cooperativo hilarante donde tienen que descubrir al culpable entre 12 retratos usando preguntas sobre su personalidad.",
+    "imageUrl": "/uploads/covers/sospechosos-inusuales.webp"
+  },
+  {
+    "slug": "sriracha",
+    "name": "Sriracha",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "unlimitedPlayers": false,
+    "publisher": "DSS Games",
+    "moods": [
+      "Cartas",
+      "Rapidez",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Juego picante de reflejos: manoteá la pila central al detectar pares o sándwiches y quedate con todo el mazo.",
+    "imageUrl": "/uploads/covers/sriracha.jpg"
+  },
+  {
+    "slug": "tabu",
+    "name": "Tabu",
+    "minPlayers": 4,
+    "maxPlayers": 100,
+    "unlimitedPlayers": true,
+    "publisher": "Bisonte",
+    "moods": [
+      "Party",
+      "Palabras"
+    ],
+    "minAge": 10,
+    "durationMinutes": 30,
+    "durationEstimated": true,
+    "expansions": [],
+    "description": "Lográ que tu equipo adivine la palabra clave sin pronunciar ninguna de las palabras prohibidas de la tarjeta.",
+    "imageUrl": "/uploads/covers/tabu.webp"
+  },
+  {
+    "slug": "taco-atras",
+    "name": "Taco Atras",
+    "minPlayers": 2,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Rapidez",
+      "Party",
+      "Cartas"
+    ],
+    "minAge": 8,
+    "durationMinutes": 10,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "La secuela de Taco Gato con cartas del revés que te confunden la cabeza y ponen a prueba tus reflejos.",
+    "imageUrl": "/uploads/covers/taco-atras.webp"
+  },
+  {
+    "slug": "taco-gato",
+    "name": "Taco Gato",
+    "minPlayers": 2,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Rapidez",
+      "Party",
+      "Cartas"
+    ],
+    "minAge": 8,
+    "durationMinutes": 10,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Taco, Gato, Cabra, Queso, Pizza: repetí la secuencia al dar vuelta cartas y manoteá la pila cuando coincida.",
+    "imageUrl": "/uploads/covers/taco-gato.webp"
+  },
+  {
+    "slug": "uga-buga",
+    "name": "Uga Buga",
+    "minPlayers": 3,
+    "maxPlayers": 8,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Party",
+      "Rapidez",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Memoria prehistórica a toda velocidad: repetí la cadena de gruñidos y gestos sin trabarte para ser líder de la tribu.",
+    "imageUrl": "/uploads/covers/uga-buga.webp"
+  },
+  {
+    "slug": "uno",
+    "name": "Uno",
+    "minPlayers": 2,
+    "maxPlayers": 10,
+    "unlimitedPlayers": false,
+    "publisher": "Mattel",
+    "moods": [
+      "Cartas",
+      "Familiar",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "El infaltable clásico de cartas por colores y números con +2, reversas, bloqueos y el temido +4.",
+    "imageUrl": "/uploads/covers/uno.webp"
+  },
+  {
+    "slug": "uno-50-anniversary",
+    "name": "UNO 50 Anniversary",
+    "minPlayers": 2,
+    "maxPlayers": 10,
+    "unlimitedPlayers": false,
+    "publisher": "Mattel",
+    "moods": [
+      "Cartas",
+      "Familiar",
+      "Casual"
+    ],
+    "minAge": 7,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Edición coleccionista 50° Aniversario con cartas negras aterciopeladas, moneda dorada y carta especial 50/50.",
+    "imageUrl": "/uploads/covers/uno-50-anniversary.jpg"
+  },
+  {
+    "slug": "we-will-rock-you",
+    "name": "We will rock you",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "unlimitedPlayers": false,
+    "publisher": "Buró",
+    "moods": [
+      "Party",
+      "Rapidez",
+      "Casual"
+    ],
+    "minAge": 10,
+    "durationMinutes": 15,
+    "durationEstimated": false,
+    "expansions": [],
+    "description": "Mantené el ritmo de palmas y golpes sobre la mesa pasando señas sin perder el compás.",
+    "imageUrl": "/uploads/covers/we-will-rock-you.webp"
+  }
+]
