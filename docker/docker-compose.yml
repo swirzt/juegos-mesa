@@ -1,4 +1,6 @@
 # Compose de desarrollo local (construye las imágenes desde el código fuente)
+name: juegos-mesa
+
 services:
   db:
     image: postgres:17-alpine

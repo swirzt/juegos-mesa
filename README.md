@@ -82,23 +82,45 @@ cd frontend && pnpm test && pnpm run build
 
 ---
 
-## Despliegue en producción (igual que `gastos`, Pull desde GHCR)
+## Despliegue y flujo de release en producción (GHCR + actualizador automático)
 
-1. **Publicar release en GitHub** (dispara `.github/workflows/release.yml` → publica `juegos-mesa-api` y `juegos-mesa-web` en GHCR):
+### Cómo publicar una nueva versión
+
+1. **Crear y empujar un tag semver nuevo (`vX.Y.Z`)** desde `main`:
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v0.2.1
+   git push origin v0.2.1
    ```
-2. **Configurar secretos una única vez en el servidor:**
+2. GitHub Actions ejecuta `.github/workflows/release.yml`, corre los tests y publica `ghcr.io/swirzt/juegos-mesa-api:v0.2.1` y `ghcr.io/swirzt/juegos-mesa-web:v0.2.1`.
+3. **Producción toma la versión nueva sola en ~5 minutos** a través del actualizador automático del servidor (ejecutando `docker/deploy.sh <tag>` con backup previo de PostgreSQL y verificación de salud).
+
+> **Regla importante:** **nunca re-etiquetar ni mover tags ya publicados.** Si hay que corregir algo tras un release, siempre avanzar a un nuevo tag `vX.Y.Z`.
+
+### Contratos que usa el actualizador automático (no romper)
+
+- **`GET /api/health`** debe seguir devolviendo JSON compacto con `"version":"vX.Y.Z"` exactamente igual al nombre del tag publicado.
+- **Etiqueta OCI de imágenes**: las imágenes construidas por `.github/workflows/release.yml` deben mantener la etiqueta `org.opencontainers.image.version`.
+- **`docker/deploy.sh <tag>`**: debe mantenerse en `docker/deploy.sh` aceptando el tag como primer argumento.
+- **`name: juegos-mesa`**: ambos archivos `docker/docker-compose*.yml` fijan el nombre de proyecto Compose `juegos-mesa` para no colisionar con otros proyectos que también usan la carpeta `docker/` y servicios `db/api/web` (como `gastos`).
+
+### Base de datos, migraciones y rollback
+
+Actualmente el backend inicializa el esquema con `EnsureCreated` y ajustes aditivos idempotentes (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`), lo que mantiene seguro el **rollback automático** del actualizador a versiones anteriores.
+
+> Si en el futuro se introducen migraciones de EF Core (especialmente cambios destructivos de esquema), hay que actualizar también la estrategia de rollback del servidor porque volver a una imagen anterior podría dejar la base incompatible.
+
+### Instalación inicial manual en servidor
+
+1. **Configurar secretos una única vez en el servidor:**
    ```bash
    cd docker
    cp .env.example .env && chmod 600 .env
    # Completar POSTGRES_PASSWORD, JWT_KEY (openssl rand -base64 48) y ADMIN_PASSWORD
    ```
-3. **Desplegar en el servidor** (hace backup automático de PostgreSQL + pull desde GHCR + healthcheck):
+2. **Desplegar explícitamente un tag:**
    ```bash
    cd docker
-   ./deploy.sh v0.1.0
+   ./deploy.sh v0.2.0
    ```
 
-Ejemplo de configuración para el Nginx reverse proxy del host en [`docker/nginx.host.example.conf`](docker/nginx.host.example.conf) (puerto local `127.0.0.1:8086`).
+En producción el reverse proxy del host se publica con **Caddy** apuntando a `http://127.0.0.1:8086`. El archivo [`docker/nginx.host.example.conf`](docker/nginx.host.example.conf) se mantiene únicamente como ejemplo de referencia para Nginx.

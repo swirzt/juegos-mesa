@@ -1,6 +1,8 @@
-# Compose de producción (self-hosted detrás de Nginx reverse proxy)
+# Compose de producción (self-hosted detrás de reverse proxy)
 # Consume imágenes preconstruidas en GHCR (sin compilar en el servidor ni self-hosted runners).
-# Uso: ./deploy.sh [tag]   (ej: ./deploy.sh v0.1.0)
+# Uso: ./deploy.sh [tag]   (ej: ./deploy.sh v0.2.0)
+name: juegos-mesa
+
 services:
   db:
     image: postgres:17-alpine
