@@ -1,9 +1,17 @@
 import type {
+  AdminUserSummary,
+  ApiTokenItem,
   AuthSession,
   BggGameDetail,
   BggSearchHit,
   BoardGame,
+  CommunityGame,
+  DirectoryUser,
+  InviteItem,
+  InvitePreview,
   UpsertBoardGamePayload,
+  UserCatalogResponse,
+  UserProfile,
 } from './types';
 
 const TOKEN_STORAGE_KEY = 'juegos_mesa_admin_session';
@@ -13,7 +21,7 @@ export function loadStoredSession(): AuthSession | null {
     const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AuthSession;
-    if (!parsed.token || new Date(parsed.expiresAtUtc).getTime() <= Date.now()) {
+    if (!parsed.token || !parsed.user || new Date(parsed.expiresAtUtc).getTime() <= Date.now()) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       return null;
     }
@@ -61,16 +69,70 @@ async function apiRequest<T>(path: string, init: RequestInit = {}, token?: strin
 }
 
 export const api = {
-  listGames: () => apiRequest<BoardGame[]>('/api/games'),
+  // Public directory & user catalogs
+  getDirectory: () => apiRequest<DirectoryUser[]>('/api/catalog/directory'),
 
+  getUserCatalog: (userSlug: string, token?: string | null) =>
+    apiRequest<UserCatalogResponse>(`/api/catalog/${encodeURIComponent(userSlug)}`, {}, token),
+
+  getCommunityGames: (token: string, q?: string) =>
+    apiRequest<CommunityGame[]>(
+      `/api/catalog/community${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+      {},
+      token,
+    ),
+
+  // Auth & Profile
   login: (username: string, password: string) =>
     apiRequest<AuthSession>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
 
+  previewInvite: (code: string) =>
+    apiRequest<InvitePreview>(`/api/auth/invite/${encodeURIComponent(code)}`),
+
+  register: (payload: {
+    inviteCode: string;
+    username: string;
+    email: string | null;
+    displayName: string;
+    customSlug: string;
+    password: string;
+  }) =>
+    apiRequest<AuthSession>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  checkSlug: (slug: string, token?: string | null) =>
+    apiRequest<{ slug: string; available: boolean; message: string | null }>(
+      `/api/auth/check-slug/${encodeURIComponent(slug)}`,
+      {},
+      token,
+    ),
+
   verifySession: (token: string) =>
-    apiRequest<{ username: string; authenticated: boolean }>('/api/auth/me', {}, token),
+    apiRequest<{ username: string; authenticated: boolean; user: UserProfile }>('/api/auth/me', {}, token),
+
+  updateProfile: (
+    token: string,
+    payload: {
+      displayName: string;
+      customSlug: string;
+      email: string | null;
+      collectionTitle: string | null;
+      collectionSubtitle: string | null;
+    },
+  ) =>
+    apiRequest<UserProfile>(
+      '/api/auth/profile',
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+      token,
+    ),
 
   changePassword: (token: string, currentPassword: string, newPassword: string) =>
     apiRequest<{ message: string }>(
@@ -81,6 +143,9 @@ export const api = {
       },
       token,
     ),
+
+  // Games CRUD (authenticated user's own collection)
+  listGames: (token?: string | null) => apiRequest<BoardGame[]>('/api/games', {}, token),
 
   createGame: (token: string, payload: UpsertBoardGamePayload) =>
     apiRequest<BoardGame>(
@@ -120,6 +185,45 @@ export const api = {
 
   exportJson: (token: string) => apiRequest<BoardGame[]>('/api/games/export', {}, token),
 
+  // Developer API tokens
+  listApiTokens: (token: string) => apiRequest<ApiTokenItem[]>('/api/developer/tokens', {}, token),
+
+  createApiToken: (token: string, name: string) =>
+    apiRequest<{ token: ApiTokenItem; plainTextToken: string }>(
+      '/api/developer/tokens',
+      {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      },
+      token,
+    ),
+
+  revokeApiToken: (token: string, id: string) =>
+    apiRequest<void>(`/api/developer/tokens/${id}`, { method: 'DELETE' }, token),
+
+  // SuperAdmin Invites & Users
+  listInvites: (token: string) =>
+    apiRequest<{ smtpConfigured: boolean; invites: InviteItem[] }>('/api/admin/invites', {}, token),
+
+  createInvite: (
+    token: string,
+    payload: { recipientEmail: string | null; note: string | null; sendEmail: boolean },
+  ) =>
+    apiRequest<{ invite: InviteItem; emailSent: boolean; emailWarning: string | null }>(
+      '/api/admin/invites',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      token,
+    ),
+
+  revokeInvite: (token: string, id: string) =>
+    apiRequest<void>(`/api/admin/invites/${id}`, { method: 'DELETE' }, token),
+
+  listAdminUsers: (token: string) => apiRequest<AdminUserSummary[]>('/api/admin/users', {}, token),
+
+  // BGG & Covers
   bggSearch: (token: string, q: string) =>
     apiRequest<BggSearchHit[]>(`/api/bgg/search?q=${encodeURIComponent(q)}`, {}, token),
 

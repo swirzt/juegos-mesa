@@ -7,11 +7,12 @@ namespace JuegosMesa.Api.Controllers;
 
 [ApiController]
 [Route("api/uploads")]
+[Route("api/v1/uploads")]
 [Authorize]
 public sealed class UploadsController(CoverStorageService storage, IHttpClientFactory httpClientFactory) : ControllerBase
 {
     [HttpPost("cover")]
-    [RequestSizeLimit(9 * 1024 * 1024)]
+    [RequestSizeLimit(26 * 1024 * 1024)]
     public async Task<IActionResult> UploadCover(
         [FromForm] IFormFile file,
         [FromForm] string? nameHint,

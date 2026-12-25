@@ -12,10 +12,12 @@ namespace JuegosMesa.Api.Controllers;
 
 [ApiController]
 [Route("api/games")]
+[Route("api/v1/games")]
 public sealed class GamesController(
     JuegosMesaDbContext db,
     CoverStorageService storage,
-    DatabaseInitializer initializer) : ControllerBase
+    DatabaseInitializer initializer,
+    IHttpClientFactory httpClientFactory) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<BoardGameDto>>> List(
@@ -27,11 +29,26 @@ public sealed class GamesController(
         [FromQuery] int? maxAge,
         [FromQuery] bool? hasExpansions,
         [FromQuery] bool? favorite,
+        [FromQuery] string? visibility,
         [FromQuery] string? sort,
         CancellationToken ct = default)
     {
-        var games = await db.BoardGames.AsNoTracking().ToListAsync(ct);
+        var (ownerId, isOwner) = await ResolveTargetOwnerAsync(ct);
+        if (!ownerId.HasValue)
+            return Ok(new List<BoardGameDto>());
 
+        var query = db.BoardGames.AsNoTracking().Where(g => g.OwnerId == ownerId.Value);
+        if (!isOwner)
+        {
+            query = query.Where(g => g.Visibility != GameVisibility.Private);
+        }
+        else if (!string.IsNullOrWhiteSpace(visibility)
+            && GameVisibilityExtensions.TryParseApiString(visibility, out var parsedVisibility))
+        {
+            query = query.Where(g => g.Visibility == parsedVisibility);
+        }
+
+        var games = await query.ToListAsync(ct);
         IEnumerable<BoardGame> filtered = games;
 
         if (!string.IsNullOrWhiteSpace(q))
@@ -100,13 +117,21 @@ public sealed class GamesController(
             _ => filtered.OrderBy(g => g.Name, StringComparer.Create(CultureInfo.GetCultureInfo("es-AR"), true))
         };
 
-        return Ok(filtered.Select(BoardGameDto.FromEntity).ToList());
+        return Ok(filtered.Select(g => BoardGameDto.FromEntity(g, includePrivateFields: isOwner)).ToList());
     }
 
     [HttpGet("meta")]
     public async Task<ActionResult<CatalogMetaDto>> Meta(CancellationToken ct = default)
     {
-        var games = await db.BoardGames.AsNoTracking().ToListAsync(ct);
+        var (ownerId, isOwner) = await ResolveTargetOwnerAsync(ct);
+        if (!ownerId.HasValue)
+            return Ok(new CatalogMetaDto(0, 0, 0, 0, [], []));
+
+        var query = db.BoardGames.AsNoTracking().Where(g => g.OwnerId == ownerId.Value);
+        if (!isOwner)
+            query = query.Where(g => g.Visibility != GameVisibility.Private);
+
+        var games = await query.ToListAsync(ct);
 
         var moods = games
             .SelectMany(g => g.Moods)
@@ -137,37 +162,60 @@ public sealed class GamesController(
     [HttpGet("{idOrSlug}")]
     public async Task<ActionResult<BoardGameDto>> GetOne(string idOrSlug, CancellationToken ct = default)
     {
+        var currentUserId = User.GetUserId();
         BoardGame? game;
+
         if (Guid.TryParse(idOrSlug, out var id))
         {
             game = await db.BoardGames.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id, ct);
         }
         else
         {
+            var (ownerId, _) = await ResolveTargetOwnerAsync(ct);
+            if (!ownerId.HasValue)
+                return NotFound();
+
             var slug = idOrSlug.Trim().ToLowerInvariant();
-            game = await db.BoardGames.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == slug, ct);
+            game = await db.BoardGames.AsNoTracking()
+                .FirstOrDefaultAsync(g => g.OwnerId == ownerId.Value && g.Slug == slug, ct);
         }
 
-        return game is null ? NotFound() : Ok(BoardGameDto.FromEntity(game));
+        if (game is null)
+            return NotFound();
+
+        var isOwner = currentUserId.HasValue && currentUserId.Value == game.OwnerId;
+        if (game.Visibility == GameVisibility.Private && !isOwner)
+            return NotFound();
+
+        return Ok(BoardGameDto.FromEntity(game, includePrivateFields: isOwner));
     }
 
     [Authorize]
     [HttpGet("export")]
     public async Task<ActionResult<List<BoardGameDto>>> Export(CancellationToken ct = default)
     {
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
         var games = await db.BoardGames
             .AsNoTracking()
+            .Where(g => g.OwnerId == ownerId.Value)
             .OrderBy(g => g.Name)
             .ToListAsync(ct);
 
-        return Ok(games.Select(BoardGameDto.FromEntity).ToList());
+        return Ok(games.Select(g => BoardGameDto.FromEntity(g, includePrivateFields: true)).ToList());
     }
 
-    [Authorize]
+    [Authorize(Policy = "WebSessionOnly", Roles = UserRoles.SuperAdmin)]
     [HttpPost("sync-catalog")]
     public async Task<IActionResult> SyncCatalog(CancellationToken ct = default)
     {
-        var updated = await initializer.ApplySeedUpgradesAsync(force: true, ct);
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
+        var updated = await initializer.ApplySeedUpgradesAsync(ownerId.Value, force: true, ct);
         return Ok(new { updated });
     }
 
@@ -175,15 +223,21 @@ public sealed class GamesController(
     [HttpPost]
     public async Task<ActionResult<BoardGameDto>> Create([FromBody] UpsertBoardGameRequest request, CancellationToken ct = default)
     {
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
         if (!request.UnlimitedPlayers && request.MaxPlayers < request.MinPlayers)
             return BadRequest(new { message = "El máximo de jugadores no puede ser menor al mínimo." });
 
+        var visibility = ParseVisibilityOrDefault(request.Visibility, GameVisibility.Normal);
         var now = DateTime.UtcNow;
-        var slug = await GenerateUniqueSlugAsync(request.Name, null, ct);
+        var slug = await GenerateUniqueSlugAsync(ownerId.Value, request.Name, null, ct);
 
         var entity = new BoardGame
         {
             Id = Guid.NewGuid(),
+            OwnerId = ownerId.Value,
             Slug = slug,
             Name = request.Name.Trim(),
             MinPlayers = request.MinPlayers,
@@ -201,6 +255,9 @@ public sealed class GamesController(
             BggId = request.BggId is > 0 ? request.BggId : null,
             IsFavorite = request.IsFavorite ?? false,
             PlayCount = Math.Max(0, request.PlayCount ?? 0),
+            Visibility = visibility,
+            CopiedFromGameId = request.CopiedFromGameId,
+            CopiedFromOwner = string.IsNullOrWhiteSpace(request.CopiedFromOwner) ? null : request.CopiedFromOwner.Trim()[..Math.Min(request.CopiedFromOwner.Trim().Length, 80)],
             CreatedAtUtc = now,
             UpdatedAtUtc = now
         };
@@ -208,18 +265,215 @@ public sealed class GamesController(
         db.BoardGames.Add(entity);
         await db.SaveChangesAsync(ct);
 
-        var dto = BoardGameDto.FromEntity(entity);
+        var dto = BoardGameDto.FromEntity(entity, includePrivateFields: true);
         return CreatedAtAction(nameof(GetOne), new { idOrSlug = entity.Id }, dto);
+    }
+
+    [Authorize]
+    [HttpPost("bulk")]
+    public async Task<ActionResult<BulkCreateGamesResponse>> BulkCreate(
+        [FromBody] BulkCreateGamesRequest request,
+        CancellationToken ct = default)
+    {
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
+        if (request.Games is null || request.Games.Count == 0)
+            return BadRequest(new { message = "Enviá al menos un juego en el array 'games'." });
+
+        if (request.Games.Count > 250)
+            return BadRequest(new { message = "Podés cargar hasta 250 juegos por request." });
+
+        var existingGames = await db.BoardGames.AsNoTracking()
+            .Where(g => g.OwnerId == ownerId.Value)
+            .Select(g => new { g.Name, g.Slug })
+            .ToListAsync(ct);
+
+        var existingNames = new HashSet<string>(
+            existingGames.Select(g => NormalizeSearch(g.Name)),
+            StringComparer.Ordinal);
+        var usedSlugs = new HashSet<string>(existingGames.Select(g => g.Slug), StringComparer.OrdinalIgnoreCase);
+
+        var createdEntities = new List<BoardGame>();
+        var skippedNames = new List<string>();
+        var errors = new List<BulkGameErrorDto>();
+        var http = request.DownloadExternalCovers ? httpClientFactory.CreateClient("CoverDownloader") : null;
+        var now = DateTime.UtcNow;
+
+        for (var i = 0; i < request.Games.Count; i++)
+        {
+            var item = request.Games[i];
+            var name = item.Name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                errors.Add(new BulkGameErrorDto(i, string.Empty, "El nombre es obligatorio."));
+                continue;
+            }
+
+            var normName = NormalizeSearch(name);
+            if (request.SkipDuplicates && existingNames.Contains(normName))
+            {
+                skippedNames.Add(name);
+                continue;
+            }
+
+            var minPlayers = Math.Clamp(item.MinPlayers ?? 2, 1, 99);
+            var unlimited = item.UnlimitedPlayers ?? false;
+            var maxPlayers = unlimited
+                ? Math.Max(item.MaxPlayers ?? 100, 100)
+                : Math.Clamp(item.MaxPlayers ?? Math.Max(minPlayers, 4), minPlayers, 500);
+            var minAge = Math.Clamp(item.MinAge ?? 8, 1, 99);
+            var publisher = string.IsNullOrWhiteSpace(item.Publisher) ? "Sin especificar" : item.Publisher.Trim();
+            if (publisher.Length > 120) publisher = publisher[..120];
+            if (name.Length > 160) name = name[..160];
+
+            var imageUrl = CleanImageUrl(item.ImageUrl);
+            if (request.DownloadExternalCovers && http is not null
+                && !string.IsNullOrWhiteSpace(imageUrl)
+                && imageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                var (ok, savedUrl, _) = await storage.SaveCoverFromUrlAsync(http, imageUrl, name, ct);
+                if (ok && !string.IsNullOrWhiteSpace(savedUrl))
+                    imageUrl = savedUrl;
+            }
+
+            var baseSlug = SlugService.Slugify(name);
+            var candidate = baseSlug;
+            var suffix = 2;
+            while (!usedSlugs.Add(candidate))
+            {
+                candidate = $"{baseSlug}-{suffix++}";
+            }
+
+            var description = item.Description?.Trim() ?? string.Empty;
+            if (description.Length > 600) description = description[..600];
+
+            var notes = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
+            if (notes is { Length: > 1000 }) notes = notes[..1000];
+
+            var entity = new BoardGame
+            {
+                Id = Guid.NewGuid(),
+                OwnerId = ownerId.Value,
+                Slug = candidate,
+                Name = name,
+                MinPlayers = minPlayers,
+                MaxPlayers = maxPlayers,
+                UnlimitedPlayers = unlimited,
+                Publisher = publisher,
+                Moods = CleanList(item.Moods),
+                MinAge = minAge,
+                DurationMinutes = item.DurationMinutes is > 0 and <= 1440 ? item.DurationMinutes : null,
+                DurationEstimated = false,
+                Expansions = CleanExpansions(item.Expansions),
+                Description = description,
+                Notes = notes,
+                ImageUrl = imageUrl,
+                BggId = item.BggId is > 0 ? item.BggId : null,
+                IsFavorite = item.IsFavorite ?? false,
+                PlayCount = Math.Max(0, item.PlayCount ?? 0),
+                Visibility = ParseVisibilityOrDefault(item.Visibility, GameVisibility.Normal),
+                CreatedAtUtc = now.AddMilliseconds(i),
+                UpdatedAtUtc = now.AddMilliseconds(i)
+            };
+
+            createdEntities.Add(entity);
+            existingNames.Add(normName);
+        }
+
+        if (createdEntities.Count > 0)
+        {
+            db.BoardGames.AddRange(createdEntities);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Ok(new BulkCreateGamesResponse(
+            CreatedCount: createdEntities.Count,
+            SkippedCount: skippedNames.Count,
+            ErrorCount: errors.Count,
+            Created: createdEntities.Select(g => BoardGameDto.FromEntity(g, includePrivateFields: true)).ToList(),
+            SkippedNames: skippedNames,
+            Errors: errors));
+    }
+
+    [Authorize]
+    [HttpPost("import/{sourceGameId:guid}")]
+    public async Task<ActionResult<BoardGameDto>> ImportPublicGame(Guid sourceGameId, CancellationToken ct = default)
+    {
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
+        var source = await db.BoardGames.AsNoTracking()
+            .FirstOrDefaultAsync(g => g.Id == sourceGameId && g.Visibility == GameVisibility.Public, ct);
+
+        if (source is null)
+            return NotFound(new { message = "Juego público no encontrado o ya no está compartido." });
+
+        var sourceOwner = await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == source.OwnerId, ct);
+
+        var now = DateTime.UtcNow;
+        var slug = await GenerateUniqueSlugAsync(ownerId.Value, source.Name, null, ct);
+
+        var copy = new BoardGame
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = ownerId.Value,
+            Slug = slug,
+            Name = source.Name,
+            MinPlayers = source.MinPlayers,
+            MaxPlayers = source.MaxPlayers,
+            UnlimitedPlayers = source.UnlimitedPlayers,
+            Publisher = source.Publisher,
+            Moods = [.. source.Moods],
+            MinAge = source.MinAge,
+            DurationMinutes = source.DurationMinutes,
+            DurationEstimated = source.DurationEstimated,
+            Expansions = source.Expansions.Select(e => new GameExpansion
+            {
+                Name = e.Name,
+                Summary = e.Summary,
+                ImageUrl = e.ImageUrl,
+                AddsPlayers = e.AddsPlayers,
+                NewMaxPlayers = e.NewMaxPlayers,
+                Difficulty = e.Difficulty,
+                MinAge = e.MinAge,
+                DurationMinutes = e.DurationMinutes
+            }).ToList(),
+            Description = source.Description,
+            Notes = null,
+            ImageUrl = source.ImageUrl,
+            BggId = source.BggId,
+            IsFavorite = false,
+            PlayCount = 0,
+            Visibility = GameVisibility.Normal,
+            CopiedFromGameId = source.Id,
+            CopiedFromOwner = sourceOwner?.DisplayName,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        db.BoardGames.Add(copy);
+        await db.SaveChangesAsync(ct);
+
+        var dto = BoardGameDto.FromEntity(copy, includePrivateFields: true);
+        return CreatedAtAction(nameof(GetOne), new { idOrSlug = copy.Id }, dto);
     }
 
     [Authorize]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<BoardGameDto>> Update(Guid id, [FromBody] UpsertBoardGameRequest request, CancellationToken ct = default)
     {
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
         if (!request.UnlimitedPlayers && request.MaxPlayers < request.MinPlayers)
             return BadRequest(new { message = "El máximo de jugadores no puede ser menor al mínimo." });
 
-        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id, ct);
+        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id && g.OwnerId == ownerId.Value, ct);
         if (entity is null)
             return NotFound();
 
@@ -229,7 +483,7 @@ public sealed class GamesController(
 
         if (!string.Equals(entity.Name, request.Name.Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            entity.Slug = await GenerateUniqueSlugAsync(request.Name, entity.Id, ct);
+            entity.Slug = await GenerateUniqueSlugAsync(ownerId.Value, request.Name, entity.Id, ct);
         }
 
         entity.Name = request.Name.Trim();
@@ -250,6 +504,8 @@ public sealed class GamesController(
             entity.IsFavorite = request.IsFavorite.Value;
         if (request.PlayCount.HasValue)
             entity.PlayCount = Math.Max(0, request.PlayCount.Value);
+        if (!string.IsNullOrWhiteSpace(request.Visibility))
+            entity.Visibility = ParseVisibilityOrDefault(request.Visibility, entity.Visibility);
         entity.UpdatedAtUtc = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
@@ -259,14 +515,18 @@ public sealed class GamesController(
         if (removed.Count > 0)
             await CleanupOrphanedImagesAsync(removed, ct);
 
-        return Ok(BoardGameDto.FromEntity(entity));
+        return Ok(BoardGameDto.FromEntity(entity, includePrivateFields: true));
     }
 
     [Authorize]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct = default)
     {
-        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id, ct);
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
+        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id && g.OwnerId == ownerId.Value, ct);
         if (entity is null)
             return NotFound();
 
@@ -284,7 +544,11 @@ public sealed class GamesController(
     [HttpPost("{id:guid}/favorite")]
     public async Task<ActionResult<BoardGameDto>> ToggleFavorite(Guid id, CancellationToken ct = default)
     {
-        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id, ct);
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
+        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id && g.OwnerId == ownerId.Value, ct);
         if (entity is null)
             return NotFound();
 
@@ -292,14 +556,18 @@ public sealed class GamesController(
         entity.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        return Ok(BoardGameDto.FromEntity(entity));
+        return Ok(BoardGameDto.FromEntity(entity, includePrivateFields: true));
     }
 
     [Authorize]
     [HttpPost("{id:guid}/play")]
     public async Task<ActionResult<BoardGameDto>> RecordPlay(Guid id, [FromBody] PlayDeltaRequest? request, CancellationToken ct = default)
     {
-        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id, ct);
+        var ownerId = User.GetUserId();
+        if (!ownerId.HasValue)
+            return Unauthorized();
+
+        var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id && g.OwnerId == ownerId.Value, ct);
         if (entity is null)
             return NotFound();
 
@@ -308,8 +576,26 @@ public sealed class GamesController(
         entity.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        return Ok(BoardGameDto.FromEntity(entity));
+        return Ok(BoardGameDto.FromEntity(entity, includePrivateFields: true));
     }
+
+    private async Task<(Guid? OwnerId, bool IsOwner)> ResolveTargetOwnerAsync(CancellationToken ct)
+    {
+        var currentUserId = User.GetUserId();
+        if (currentUserId.HasValue)
+            return (currentUserId.Value, true);
+
+        var primaryOwner = await db.Users.AsNoTracking()
+            .OrderBy(u => u.Role == UserRoles.SuperAdmin ? 0 : 1)
+            .ThenBy(u => u.CreatedAtUtc)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(ct);
+
+        return (primaryOwner, false);
+    }
+
+    private static GameVisibility ParseVisibilityOrDefault(string? raw, GameVisibility fallback) =>
+        GameVisibilityExtensions.TryParseApiString(raw, out var parsed) ? parsed : fallback;
 
     private async Task CleanupOrphanedImagesAsync(List<string> candidates, CancellationToken ct)
     {
@@ -352,13 +638,15 @@ public sealed class GamesController(
         return max;
     }
 
-    private async Task<string> GenerateUniqueSlugAsync(string name, Guid? excludeId, CancellationToken ct)
+    private async Task<string> GenerateUniqueSlugAsync(Guid ownerId, string name, Guid? excludeId, CancellationToken ct)
     {
         var baseSlug = SlugService.Slugify(name);
         var candidate = baseSlug;
         var suffix = 2;
 
-        while (await db.BoardGames.AnyAsync(g => g.Slug == candidate && (!excludeId.HasValue || g.Id != excludeId.Value), ct))
+        while (await db.BoardGames.AnyAsync(
+            g => g.OwnerId == ownerId && g.Slug == candidate && (!excludeId.HasValue || g.Id != excludeId.Value),
+            ct))
         {
             candidate = $"{baseSlug}-{suffix++}";
         }

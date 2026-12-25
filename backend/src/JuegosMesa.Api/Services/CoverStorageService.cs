@@ -5,7 +5,7 @@ namespace JuegosMesa.Api.Services;
 
 public sealed class CoverStorageService
 {
-    private const long MaxBytes = 8 * 1024 * 1024; // 8 MB
+    private const long MaxBytes = 25 * 1024 * 1024; // 25 MB
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".webp", ".avif"
@@ -55,7 +55,7 @@ public sealed class CoverStorageService
             return (false, null, "El archivo está vacío.");
 
         if (file.Length > MaxBytes)
-            return (false, null, "La imagen supera el máximo permitido de 8 MB.");
+            return (false, null, "La imagen supera el máximo permitido de 25 MB.");
 
         var ext = Path.GetExtension(file.FileName);
         if (string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
@@ -89,7 +89,7 @@ public sealed class CoverStorageService
                 return (false, null, $"No se pudo descargar la imagen (HTTP {(int)res.StatusCode}).");
 
             if (res.Content.Headers.ContentLength is > MaxBytes)
-                return (false, null, "La imagen remota supera el máximo de 8 MB.");
+                return (false, null, "La imagen remota supera el máximo de 25 MB.");
 
             await using var stream = await res.Content.ReadAsStreamAsync(ct);
             await using var ms = new MemoryStream();
@@ -100,7 +100,7 @@ public sealed class CoverStorageService
             {
                 total += read;
                 if (total > MaxBytes)
-                    return (false, null, "La imagen remota supera el máximo de 8 MB.");
+                    return (false, null, "La imagen remota supera el máximo de 25 MB.");
                 await ms.WriteAsync(buffer.AsMemory(0, read), ct);
             }
 

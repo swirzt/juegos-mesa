@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Clock, Layers, Sparkles, Star, Users } from 'lucide-react';
+import { Clock, EyeOff, Globe, Layers, Sparkles, Star, Users } from 'lucide-react';
 import type { BoardGame } from '../types';
 import { formatDuration, formatPlayers, moodToneClass } from '../utils/filterGames';
 
 interface GameCardProps {
   game: BoardGame;
+  showVisibilityBadge?: boolean;
   onSelect: (game: BoardGame) => void;
 }
 
-export function GameCard({ game, onSelect }: GameCardProps) {
+export function GameCard({ game, showVisibilityBadge = false, onSelect }: GameCardProps) {
   const [imgBroken, setImgBroken] = useState(false);
 
   return (
@@ -41,6 +42,16 @@ export function GameCard({ game, onSelect }: GameCardProps) {
         )}
 
         <div className="card-badges">
+          {showVisibilityBadge && game.visibility === 'private' && (
+            <span className="badge badge-private" title="Juego privado (oculto en tu web)">
+              <EyeOff size={11} /> Privado
+            </span>
+          )}
+          {showVisibilityBadge && game.visibility === 'public' && (
+            <span className="badge badge-public" title="Público (otros pueden copiarlo)">
+              <Globe size={11} />
+            </span>
+          )}
           {game.isFavorite && (
             <span className="badge badge-fav" title="Favorito">
               <Star size={12} fill="currentColor" />

@@ -43,7 +43,15 @@ services:
       Jwt__Audience: ${JWT_AUDIENCE:-juegos-mesa-web}
       Admin__Username: ${ADMIN_USERNAME:-admin}
       Admin__Password: ${ADMIN_PASSWORD:?Definir ADMIN_PASSWORD en docker/.env}
-      Cors__AllowedOrigins__0: ${APP_ORIGIN:-https://juegos.example.com}
+      Admin__Slug: ${ADMIN_SLUG:-santi}
+      Admin__DisplayName: ${ADMIN_DISPLAY_NAME:-Santi}
+      App__PublicBaseUrl: ${APP_PUBLIC_URL:-${APP_ORIGIN:-https://mesa.wirzt.com.ar}}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__User: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASS:-}
+      Smtp__From: ${SMTP_FROM:-}
+      Cors__AllowedOrigins__0: ${APP_ORIGIN:-https://mesa.wirzt.com.ar}
       Storage__UploadsPath: /app/uploads
     volumes:
       - juegos_uploads:/app/uploads

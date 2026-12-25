@@ -8,17 +8,26 @@ Incluye los **62 juegos iniciales** importados y enriquecidos desde el Excel (co
 
 ## Características principales
 
-- **Catálogo público sin login**: compartí el link con tus amigos para que exploren la colección antes de una juntada.
+- **Plataforma multiusuario con URLs personalizadas**:
+  - La raíz `/` muestra el directorio de ludotecas + login rápido (si ya estás logueado te redirige a tu propia ludoteca; visitar la web de otro usuario nunca te redirige).
+  - Cada usuario define su propia URL (ej. `mesa.wirzt.com.ar/santi`) para compartir su catálogo público sin login.
+- **Registro solo por invitación**:
+  - El `SuperAdmin` genera códigos de 8 letras (`XXXX-XXXX`), válidos por 7 días y de un solo uso, para compartir manualmente (código/link directo) o enviar por SMTP si está configurado.
+- **Tres niveles de visibilidad por juego**:
+  - **Público**: visible en tu web y copiable por otros usuarios (al importar se crea una copia independiente modificable sin alterar el original).
+  - **Normal**: visible en tu web personalizada, sin opción de copia pública.
+  - **Privado**: oculto para visitantes; solo visible para el dueño con el Modo Admin activo.
+  - **Notas personales**: siempre ocultas para terceros y visibles solo en Modo Admin.
 - **Filtros combinables e instantáneos** (reflejados en la URL para compartir búsquedas):
   - Buscador por nombre, editorial, descripción, categoría o expansión (insensible a tildes).
   - Selector rápido **¿Cuántos son?** (`1` a `12`, respetando juegos sin límite máximo `N+`).
   - **Categorías / Mood** múltiples con conteo en vivo (`Party`, `Casual`, `Familiar`, `Estrategia`, `Cartas`, `Palabras`, `Trivia`, `Deducción`, `Rapidez`, `Picante +18` + cualquier categoría nueva que agregues).
   - Duración máxima, edad (apto chicos / sin +18 / solo +18), editorial, solo con expansiones, solo favoritos y ordenamiento.
 - **Ruleta "¿Qué jugamos hoy?"**: sortea un juego al azar respetando los filtros activos.
-- **Modo Administrador con JWT**:
-  - Agregá juegos nuevos, editá fichas, gestioná expansiones, notas personales, favoritos y contador de partidas.
-  - **Subida de portadas desde PC o celular** con compresión automática a WebP y guardado persistente en volumen Docker (`/uploads/covers`), o pegado de URL externa.
-  - Exportación de backup completo en JSON y cambio de contraseña desde la web.
+- **Modo Administrador integrado (sin volver a pedir contraseña)**:
+  - Al iniciar sesión navegás tu ludoteca normalmente y activás/desactivás el **Modo Admin** en 1 click para editar fichas, gestionar expansiones, notas privadas, favoritos y contador de partidas.
+  - **Subida de portadas desde PC o celular** con compresión automática a WebP y guardado persistente en volumen Docker (`/uploads/covers`), o pegado de URL externa / importación desde BoardGameGeek o Comunidad.
+  - **Ajustes -> Developer**: generación y revocación de API tokens (`jm_pat_...`), overview de `/api/v1/games` y `/api/v1/games/bulk`, y prompt listo para pasarle a un agente IA.
 - **Tema oscuro y claro**.
 
 ---

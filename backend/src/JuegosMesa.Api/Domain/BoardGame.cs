@@ -3,6 +3,8 @@ namespace JuegosMesa.Api.Domain;
 public sealed class BoardGame
 {
     public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public AppUser? Owner { get; set; }
     public string Slug { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int MinPlayers { get; set; } = 1;
@@ -20,6 +22,9 @@ public sealed class BoardGame
     public int? BggId { get; set; }
     public bool IsFavorite { get; set; }
     public int PlayCount { get; set; }
+    public GameVisibility Visibility { get; set; } = GameVisibility.Normal;
+    public Guid? CopiedFromGameId { get; set; }
+    public string? CopiedFromOwner { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 }

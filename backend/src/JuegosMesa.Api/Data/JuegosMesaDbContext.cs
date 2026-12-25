@@ -11,7 +11,9 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public DbSet<BoardGame> BoardGames => Set<BoardGame>();
-    public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<InviteToken> InviteTokens => Set<InviteToken>();
+    public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,11 +37,31 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
             c => JsonSerializer.Serialize(c, JsonOptions).GetHashCode(),
             c => DeserializeExpansions(JsonSerializer.Serialize(c, JsonOptions)));
 
+        modelBuilder.Entity<AppUser>(entity =>
+        {
+            entity.ToTable("Users");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Username).IsUnique();
+            entity.HasIndex(x => x.CustomSlug).IsUnique();
+            entity.HasIndex(x => x.Email).IsUnique();
+
+            entity.Property(x => x.Username).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Email).HasMaxLength(160);
+            entity.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.CustomSlug).HasMaxLength(60).IsRequired();
+            entity.Property(x => x.CollectionTitle).HasMaxLength(120);
+            entity.Property(x => x.CollectionSubtitle).HasMaxLength(260);
+            entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Role).HasMaxLength(32).IsRequired();
+        });
+
         modelBuilder.Entity<BoardGame>(entity =>
         {
             entity.ToTable("BoardGames");
             entity.HasKey(x => x.Id);
-            entity.HasIndex(x => x.Slug).IsUnique();
+            entity.HasIndex(x => new { x.OwnerId, x.Slug }).IsUnique();
+            entity.HasIndex(x => x.OwnerId);
+            entity.HasIndex(x => x.Visibility);
             entity.HasIndex(x => x.Name);
             entity.HasIndex(x => x.Publisher);
 
@@ -49,6 +71,13 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
             entity.Property(x => x.Description).HasMaxLength(600).IsRequired();
             entity.Property(x => x.Notes).HasMaxLength(1000);
             entity.Property(x => x.ImageUrl).HasMaxLength(500);
+            entity.Property(x => x.Visibility).HasConversion<int>();
+            entity.Property(x => x.CopiedFromOwner).HasMaxLength(80);
+
+            entity.HasOne(x => x.Owner)
+                .WithMany()
+                .HasForeignKey(x => x.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             entity.Property(x => x.Moods)
                 .HasColumnName("MoodsJson")
@@ -61,13 +90,25 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
                 .Metadata.SetValueComparer(expansionsComparer);
         });
 
-        modelBuilder.Entity<AdminUser>(entity =>
+        modelBuilder.Entity<InviteToken>(entity =>
         {
-            entity.ToTable("AdminUsers");
+            entity.ToTable("InviteTokens");
             entity.HasKey(x => x.Id);
-            entity.HasIndex(x => x.Username).IsUnique();
-            entity.Property(x => x.Username).HasMaxLength(80).IsRequired();
-            entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => x.Code).IsUnique();
+            entity.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.RecipientEmail).HasMaxLength(160);
+            entity.Property(x => x.Note).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<ApiToken>(entity =>
+        {
+            entity.ToTable("ApiTokens");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => x.UserId);
+            entity.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.TokenPrefix).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
         });
     }
 

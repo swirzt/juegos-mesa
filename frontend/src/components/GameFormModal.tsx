@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Copy,
+  Eye,
+  EyeOff,
   Globe,
   ImagePlus,
   Layers,
@@ -11,9 +14,10 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
-import type { BoardGame, GameExpansion, UpsertBoardGamePayload } from '../types';
+import type { BoardGame, GameExpansion, GameVisibility, UpsertBoardGamePayload } from '../types';
 import { moodToneClass, normalizeText } from '../utils/filterGames';
 import { BggImportModal, type BggImportedFields } from './BggImportModal';
+import { CommunityImportModal } from './CommunityImportModal';
 
 const SUGGESTED_MOODS = [
   'Party',
@@ -63,6 +67,7 @@ const EMPTY_EXPANSION_DRAFT: ExpansionDraft = {
 interface GameFormModalProps {
   open: boolean;
   editingGame: BoardGame | null;
+  importTemplate?: { game: BoardGame; ownerDisplayName: string } | null;
   token: string;
   existingMoods: string[];
   existingPublishers: string[];
@@ -73,6 +78,7 @@ interface GameFormModalProps {
 export function GameFormModal({
   open,
   editingGame,
+  importTemplate = null,
   token,
   existingMoods,
   existingPublishers,
@@ -95,6 +101,9 @@ export function GameFormModal({
   const [bggId, setBggId] = useState<number | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [playCount, setPlayCount] = useState(0);
+  const [visibility, setVisibility] = useState<GameVisibility>('normal');
+  const [copiedFromGameId, setCopiedFromGameId] = useState<string | null>(null);
+  const [copiedFromOwner, setCopiedFromOwner] = useState<string | null>(null);
 
   // Rich expansion inline editor state
   const [expEditorOpen, setExpEditorOpen] = useState(false);
@@ -103,8 +112,9 @@ export function GameFormModal({
   const [uploadingExpImg, setUploadingExpImg] = useState(false);
   const expFileInputRef = useRef<HTMLInputElement>(null);
 
-  // BGG modal state
+  // BGG & Community modal state
   const [bggModalOpen, setBggModalOpen] = useState(false);
+  const [communityModalOpen, setCommunityModalOpen] = useState(false);
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -133,6 +143,29 @@ export function GameFormModal({
       setBggId(editingGame.bggId);
       setIsFavorite(editingGame.isFavorite);
       setPlayCount(editingGame.playCount);
+      setVisibility(editingGame.visibility ?? 'normal');
+      setCopiedFromGameId(editingGame.copiedFromGameId ?? null);
+      setCopiedFromOwner(editingGame.copiedFromOwner ?? null);
+    } else if (importTemplate) {
+      const src = importTemplate.game;
+      setName(src.name);
+      setPublisher(src.publisher);
+      setMinPlayers(src.minPlayers);
+      setMaxPlayers(src.unlimitedPlayers ? 100 : src.maxPlayers);
+      setUnlimitedPlayers(src.unlimitedPlayers);
+      setMinAge(src.minAge);
+      setDurationMinutes(src.durationMinutes ? String(src.durationMinutes) : '');
+      setMoods([...src.moods]);
+      setExpansions(src.expansions.map((e) => ({ ...e })));
+      setDescription(src.description);
+      setNotes('');
+      setImageUrl(src.imageUrl ?? '');
+      setBggId(src.bggId);
+      setIsFavorite(false);
+      setPlayCount(0);
+      setVisibility('normal');
+      setCopiedFromGameId(src.id);
+      setCopiedFromOwner(importTemplate.ownerDisplayName);
     } else {
       setName('');
       setPublisher('');
@@ -149,9 +182,12 @@ export function GameFormModal({
       setBggId(null);
       setIsFavorite(false);
       setPlayCount(0);
+      setVisibility('normal');
+      setCopiedFromGameId(null);
+      setCopiedFromOwner(null);
     }
     setCustomMood('');
-  }, [open, editingGame]);
+  }, [open, editingGame, importTemplate]);
 
   if (!open) return null;
 
@@ -323,6 +359,9 @@ export function GameFormModal({
       bggId,
       isFavorite,
       playCount,
+      visibility,
+      copiedFromGameId,
+      copiedFromOwner,
     };
 
     setSaving(true);
@@ -343,15 +382,31 @@ export function GameFormModal({
       <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="form-title">
         <div className="modal-card form-modal" onClick={(e) => e.stopPropagation()}>
           <div className="modal-header">
-            <h2 id="form-title">{editingGame ? `Editar "${editingGame.name}"` : 'Agregar juego nuevo'}</h2>
+            <h2 id="form-title">
+              {editingGame
+                ? `Editar "${editingGame.name}"`
+                : copiedFromOwner
+                  ? 'Importar copia a mi ludoteca'
+                  : 'Agregar juego nuevo'}
+            </h2>
             <div className="modal-header-right">
+              {!editingGame && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setCommunityModalOpen(true)}
+                  title="Traer una copia de un juego público compartido por otro usuario"
+                >
+                  <Copy size={15} /> Comunidad
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setBggModalOpen(true)}
                 title="Buscar datos y ediciones en BoardGameGeek"
               >
-                <Globe size={15} /> Buscar en BGG
+                <Globe size={15} /> BGG
               </button>
               <button type="button" className="modal-close inline" onClick={onClose} aria-label="Cerrar">
                 <X size={20} />
@@ -360,6 +415,14 @@ export function GameFormModal({
           </div>
 
           <form className="game-form" onSubmit={handleSubmit}>
+            {copiedFromOwner && !editingGame && (
+              <div className="form-info-banner">
+                <Copy size={15} />
+                <span>
+                  Copiando desde la ludoteca de <strong>{copiedFromOwner}</strong>. Podés modificar cualquier dato; no afecta al juego original.
+                </span>
+              </div>
+            )}
             {error && <div className="form-error">{error}</div>}
 
             <div className="cover-upload-row">
@@ -754,7 +817,7 @@ export function GameFormModal({
             </label>
 
             <label className="field">
-              <span>Notas personales (opcional)</span>
+              <span>Notas personales (siempre privadas · solo visibles en Modo Admin)</span>
               <textarea
                 rows={2}
                 value={notes}
@@ -762,6 +825,45 @@ export function GameFormModal({
                 placeholder="Ej. Prestado a..., reglas caseras, sleeves que usa..."
               />
             </label>
+
+            <div className="field">
+              <span>Visibilidad del juego</span>
+              <div className="visibility-picker" role="radiogroup" aria-label="Visibilidad del juego">
+                <button
+                  type="button"
+                  className={`vis-option ${visibility === 'public' ? 'active' : ''}`}
+                  onClick={() => setVisibility('public')}
+                >
+                  <Globe size={15} />
+                  <div>
+                    <strong>Público</strong>
+                    <small>Visible en tu web y otros pueden copiarlo</small>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className={`vis-option ${visibility === 'normal' ? 'active' : ''}`}
+                  onClick={() => setVisibility('normal')}
+                >
+                  <Eye size={15} />
+                  <div>
+                    <strong>Normal</strong>
+                    <small>Visible en tu web, sin copia pública</small>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className={`vis-option ${visibility === 'private' ? 'active' : ''}`}
+                  onClick={() => setVisibility('private')}
+                >
+                  <EyeOff size={15} />
+                  <div>
+                    <strong>Privado</strong>
+                    <small>Oculto en tu web, solo visible para vos</small>
+                  </div>
+                </button>
+              </div>
+            </div>
 
             <div className="form-grid-2">
               <label className="checkbox-row">
@@ -798,6 +900,29 @@ export function GameFormModal({
         token={token}
         onClose={() => setBggModalOpen(false)}
         onApply={handleApplyBgg}
+      />
+
+      <CommunityImportModal
+        open={communityModalOpen}
+        token={token}
+        onClose={() => setCommunityModalOpen(false)}
+        onSelectTemplate={(src, ownerDisplayName) => {
+          setName(src.name);
+          setPublisher(src.publisher);
+          setMinPlayers(src.minPlayers);
+          setMaxPlayers(src.unlimitedPlayers ? 100 : src.maxPlayers);
+          setUnlimitedPlayers(src.unlimitedPlayers);
+          setMinAge(src.minAge);
+          setDurationMinutes(src.durationMinutes ? String(src.durationMinutes) : '');
+          setMoods([...src.moods]);
+          setExpansions(src.expansions.map((e) => ({ ...e })));
+          setDescription(src.description);
+          setImageUrl(src.imageUrl ?? '');
+          setBggId(src.bggId);
+          setCopiedFromGameId(src.id);
+          setCopiedFromOwner(ownerDisplayName);
+          setCommunityModalOpen(false);
+        }}
       />
     </>
   );

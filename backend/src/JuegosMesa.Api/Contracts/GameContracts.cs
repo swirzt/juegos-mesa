@@ -26,6 +26,7 @@ public sealed record GameExpansionDto(
 
 public sealed record BoardGameDto(
     Guid Id,
+    Guid OwnerId,
     string Slug,
     string Name,
     int MinPlayers,
@@ -43,11 +44,15 @@ public sealed record BoardGameDto(
     int? BggId,
     bool IsFavorite,
     int PlayCount,
+    string Visibility,
+    Guid? CopiedFromGameId,
+    string? CopiedFromOwner,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc)
 {
-    public static BoardGameDto FromEntity(BoardGame g) => new(
+    public static BoardGameDto FromEntity(BoardGame g, bool includePrivateFields = false) => new(
         g.Id,
+        g.OwnerId,
         g.Slug,
         g.Name,
         g.MinPlayers,
@@ -60,14 +65,27 @@ public sealed record BoardGameDto(
         g.DurationEstimated,
         g.Expansions.Select(GameExpansionDto.FromEntity).ToList(),
         g.Description,
-        g.Notes,
+        includePrivateFields ? g.Notes : null,
         g.ImageUrl,
         g.BggId,
         g.IsFavorite,
         g.PlayCount,
+        g.Visibility.ToApiString(),
+        g.CopiedFromGameId,
+        g.CopiedFromOwner,
         g.CreatedAtUtc,
         g.UpdatedAtUtc);
 }
+
+public sealed record UserCatalogResponse(
+    UserPublicProfileDto Owner,
+    bool IsOwner,
+    List<BoardGameDto> Games);
+
+public sealed record CommunityGameDto(
+    BoardGameDto Game,
+    string OwnerDisplayName,
+    string OwnerSlug);
 
 public sealed record UpsertBoardGameRequest(
     [Required, StringLength(160, MinimumLength = 1)] string Name,
@@ -84,7 +102,43 @@ public sealed record UpsertBoardGameRequest(
     [StringLength(500)] string? ImageUrl,
     int? BggId,
     bool? IsFavorite,
-    int? PlayCount);
+    int? PlayCount,
+    string? Visibility = null,
+    Guid? CopiedFromGameId = null,
+    string? CopiedFromOwner = null);
+
+public sealed record BulkGameItemRequest(
+    [Required, StringLength(160, MinimumLength = 1)] string Name,
+    [StringLength(120)] string? Publisher = null,
+    [Range(1, 99)] int? MinPlayers = null,
+    [Range(1, 500)] int? MaxPlayers = null,
+    bool? UnlimitedPlayers = null,
+    List<string>? Moods = null,
+    [Range(1, 99)] int? MinAge = null,
+    [Range(1, 1440)] int? DurationMinutes = null,
+    List<GameExpansionDto>? Expansions = null,
+    [StringLength(600)] string? Description = null,
+    [StringLength(1000)] string? Notes = null,
+    [StringLength(500)] string? ImageUrl = null,
+    int? BggId = null,
+    bool? IsFavorite = null,
+    int? PlayCount = null,
+    string? Visibility = null);
+
+public sealed record BulkCreateGamesRequest(
+    [Required] List<BulkGameItemRequest> Games,
+    bool SkipDuplicates = true,
+    bool DownloadExternalCovers = false);
+
+public sealed record BulkGameErrorDto(int Index, string Name, string Error);
+
+public sealed record BulkCreateGamesResponse(
+    int CreatedCount,
+    int SkippedCount,
+    int ErrorCount,
+    List<BoardGameDto> Created,
+    List<string> SkippedNames,
+    List<BulkGameErrorDto> Errors);
 
 public sealed record PlayDeltaRequest(int Delta = 1);
 

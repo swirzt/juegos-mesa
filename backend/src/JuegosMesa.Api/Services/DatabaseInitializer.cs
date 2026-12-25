@@ -9,7 +9,7 @@ namespace JuegosMesa.Api.Services;
 public sealed class DatabaseInitializer(
     JuegosMesaDbContext db,
     CoverStorageService storage,
-    IPasswordHasher<AdminUser> passwordHasher,
+    IPasswordHasher<AppUser> passwordHasher,
     IConfiguration configuration,
     IHostEnvironment environment,
     ILogger<DatabaseInitializer> logger)
@@ -24,14 +24,19 @@ public sealed class DatabaseInitializer(
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
+        var defaultAdminSlug = SlugService.NormalizeUserSlug(configuration["Admin:Slug"] ?? "santi");
+        if (!SlugService.ValidateUserSlug(defaultAdminSlug).Valid)
+            defaultAdminSlug = "santi";
+        var defaultAdminDisplayName = (configuration["Admin:DisplayName"] ?? "Santi").Trim();
+        if (string.IsNullOrWhiteSpace(defaultAdminDisplayName))
+            defaultAdminDisplayName = "Santi";
+
         if (configuration.GetValue("Database:AutoEnsureCreated", true))
         {
             await db.Database.EnsureCreatedAsync(ct);
             if (db.Database.IsRelational())
             {
-                await db.Database.ExecuteSqlRawAsync(
-                    """ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "BggId" integer NULL;""",
-                    ct);
+                await ApplyRelationalSchemaUpgradesAsync(defaultAdminSlug, defaultAdminDisplayName, ct);
             }
         }
 
@@ -41,8 +46,13 @@ public sealed class DatabaseInitializer(
             seedCoversPath = Path.Combine(environment.ContentRootPath, "Seed", "covers");
         storage.EnsureSeedCoversCopied(seedCoversPath, logger);
 
-        // Sembrar usuario admin inicial si todavía no existe ninguno
-        if (!await db.AdminUsers.AnyAsync(ct))
+        // Sembrar usuario SuperAdmin inicial si todavía no existe ningún usuario
+        AppUser? primaryOwner = await db.Users
+            .OrderBy(u => u.Role == UserRoles.SuperAdmin ? 0 : 1)
+            .ThenBy(u => u.CreatedAtUtc)
+            .FirstOrDefaultAsync(ct);
+
+        if (primaryOwner is null)
         {
             var username = (configuration["Admin:Username"] ?? "admin").Trim().ToLowerInvariant();
             var password = configuration["Admin:Password"];
@@ -53,17 +63,32 @@ public sealed class DatabaseInitializer(
             }
 
             var now = DateTime.UtcNow;
-            var admin = new AdminUser
+            primaryOwner = new AppUser
             {
                 Id = Guid.NewGuid(),
                 Username = username,
+                DisplayName = defaultAdminDisplayName,
+                CustomSlug = defaultAdminSlug,
+                CollectionTitle = "Mis Juegos de Mesa",
+                Role = UserRoles.SuperAdmin,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
-            admin.PasswordHash = passwordHasher.HashPassword(admin, password);
-            db.AdminUsers.Add(admin);
+            primaryOwner.PasswordHash = passwordHasher.HashPassword(primaryOwner, password);
+            db.Users.Add(primaryOwner);
             await db.SaveChangesAsync(ct);
-            logger.LogInformation("Usuario administrador inicial '{Username}' creado.", username);
+            logger.LogInformation("Usuario SuperAdmin inicial '{Username}' creado con URL '/{Slug}'.", username, defaultAdminSlug);
+        }
+
+        // En instalaciones relacionales actualizadas desde v0.2.x, asignar OwnerId a los juegos preexistentes
+        if (db.Database.IsRelational())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""UPDATE "BoardGames" SET "OwnerId" = {primaryOwner.Id} WHERE "OwnerId" IS NULL;""",
+                ct);
+            await db.Database.ExecuteSqlRawAsync(
+                """ALTER TABLE "BoardGames" ALTER COLUMN "OwnerId" SET NOT NULL;""",
+                ct);
         }
 
         // Sembrar catálogo inicial si la tabla está vacía; si ya existe (ej. v0.1.0), aplicar upgrade automático v0.2.0 una vez
@@ -71,16 +96,113 @@ public sealed class DatabaseInitializer(
         {
             if (!await db.BoardGames.AnyAsync(ct))
             {
-                await SeedFreshCatalogAsync(ct);
+                await SeedFreshCatalogAsync(primaryOwner.Id, ct);
             }
             else if (configuration.GetValue("Database:AutoUpgradeCatalog", true))
             {
-                await ApplySeedUpgradesAsync(force: false, ct);
+                await ApplySeedUpgradesAsync(primaryOwner.Id, force: false, ct);
             }
         }
     }
 
-    private async Task SeedFreshCatalogAsync(CancellationToken ct)
+    private async Task ApplyRelationalSchemaUpgradesAsync(
+        string defaultAdminSlug,
+        string defaultAdminDisplayName,
+        CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "Users" (
+                "Id" uuid NOT NULL,
+                "Username" character varying(80) NOT NULL,
+                "Email" character varying(160) NULL,
+                "DisplayName" character varying(100) NOT NULL,
+                "CustomSlug" character varying(60) NOT NULL,
+                "CollectionTitle" character varying(120) NULL,
+                "CollectionSubtitle" character varying(260) NULL,
+                "PasswordHash" character varying(500) NOT NULL,
+                "Role" character varying(32) NOT NULL DEFAULT 'User',
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                "UpdatedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_Username" ON "Users" ("Username");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_CustomSlug" ON "Users" ("CustomSlug");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_Email" ON "Users" ("Email") WHERE "Email" IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS "InviteTokens" (
+                "Id" uuid NOT NULL,
+                "Code" character varying(16) NOT NULL,
+                "RecipientEmail" character varying(160) NULL,
+                "Note" character varying(200) NULL,
+                "CreatedByUserId" uuid NOT NULL,
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                "ExpiresAtUtc" timestamp with time zone NOT NULL,
+                "UsedAtUtc" timestamp with time zone NULL,
+                "UsedByUserId" uuid NULL,
+                "RevokedAtUtc" timestamp with time zone NULL,
+                CONSTRAINT "PK_InviteTokens" PRIMARY KEY ("Id")
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_InviteTokens_Code" ON "InviteTokens" ("Code");
+
+            CREATE TABLE IF NOT EXISTS "ApiTokens" (
+                "Id" uuid NOT NULL,
+                "UserId" uuid NOT NULL,
+                "Name" character varying(80) NOT NULL,
+                "TokenPrefix" character varying(24) NOT NULL,
+                "TokenHash" character varying(128) NOT NULL,
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                "LastUsedAtUtc" timestamp with time zone NULL,
+                "RevokedAtUtc" timestamp with time zone NULL,
+                CONSTRAINT "PK_ApiTokens" PRIMARY KEY ("Id")
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_ApiTokens_TokenHash" ON "ApiTokens" ("TokenHash");
+            CREATE INDEX IF NOT EXISTS "IX_ApiTokens_UserId" ON "ApiTokens" ("UserId");
+
+            ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "BggId" integer NULL;
+            ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "OwnerId" uuid NULL;
+            ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "Visibility" integer NOT NULL DEFAULT 2;
+            ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "CopiedFromGameId" uuid NULL;
+            ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "CopiedFromOwner" character varying(80) NULL;
+
+            DROP INDEX IF EXISTS "IX_BoardGames_Slug";
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_BoardGames_OwnerId_Slug" ON "BoardGames" ("OwnerId", "Slug");
+            CREATE INDEX IF NOT EXISTS "IX_BoardGames_OwnerId" ON "BoardGames" ("OwnerId");
+            CREATE INDEX IF NOT EXISTS "IX_BoardGames_Visibility" ON "BoardGames" ("Visibility");
+            """,
+            ct);
+
+        // Migrar usuarios existentes de la tabla legacy "AdminUsers" hacia "Users" si "Users" todavía está vacía
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DO $$
+            BEGIN
+                IF to_regclass('"AdminUsers"') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Users") THEN
+                    INSERT INTO "Users" (
+                        "Id", "Username", "Email", "DisplayName", "CustomSlug",
+                        "CollectionTitle", "CollectionSubtitle", "PasswordHash", "Role",
+                        "CreatedAtUtc", "UpdatedAtUtc"
+                    )
+                    SELECT
+                        "Id",
+                        "Username",
+                        NULL,
+                        CASE WHEN ROW_NUMBER() OVER (ORDER BY "CreatedAtUtc" ASC) = 1 THEN {defaultAdminDisplayName} ELSE "Username" END,
+                        CASE WHEN ROW_NUMBER() OVER (ORDER BY "CreatedAtUtc" ASC) = 1 THEN {defaultAdminSlug} ELSE "Username" END,
+                        CASE WHEN ROW_NUMBER() OVER (ORDER BY "CreatedAtUtc" ASC) = 1 THEN 'Mis Juegos de Mesa' ELSE NULL END,
+                        NULL,
+                        "PasswordHash",
+                        'SuperAdmin',
+                        "CreatedAtUtc",
+                        "UpdatedAtUtc"
+                    FROM "AdminUsers";
+                END IF;
+            END $$;
+            """,
+            ct);
+    }
+
+    private async Task SeedFreshCatalogAsync(Guid ownerId, CancellationToken ct)
     {
         var items = await LoadSeedItemsAsync(ct);
         if (items.Count == 0)
@@ -90,6 +212,7 @@ public sealed class DatabaseInitializer(
         var entities = items.Select((item, idx) => new BoardGame
         {
             Id = Guid.NewGuid(),
+            OwnerId = ownerId,
             Slug = string.IsNullOrWhiteSpace(item.Slug) ? SlugService.Slugify(item.Name) : item.Slug,
             Name = item.Name.Trim(),
             MinPlayers = Math.Max(1, item.MinPlayers),
@@ -106,23 +229,19 @@ public sealed class DatabaseInitializer(
             BggId = item.BggId,
             IsFavorite = false,
             PlayCount = 0,
+            Visibility = GameVisibility.Public,
             CreatedAtUtc = now.AddSeconds(idx),
             UpdatedAtUtc = now.AddSeconds(idx)
         }).ToList();
 
         db.BoardGames.AddRange(entities);
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Se sembraron {Count} juegos iniciales desde seed-games.json.", entities.Count);
+        logger.LogInformation("Se sembraron {Count} juegos iniciales (públicos) desde seed-games.json.", entities.Count);
     }
 
-    /// <summary>
-    /// Actualiza en forma idempotente instalaciones existentes de v0.1.0 hacia v0.2.0:
-    /// corrige tildes, 3 descripciones de Maldón, duraciones verificadas y migra Catan Ciudades y Caballeros + Melómano Vol 1
-    /// a expansiones enriquecidas, preservando favoritos, partidas, notas, portadas editadas y juegos nuevos.
-    /// </summary>
-    public async Task<int> ApplySeedUpgradesAsync(bool force, CancellationToken ct = default)
+    public async Task<int> ApplySeedUpgradesAsync(Guid ownerId, bool force, CancellationToken ct = default)
     {
-        var existingGames = await db.BoardGames.ToListAsync(ct);
+        var existingGames = await db.BoardGames.Where(g => g.OwnerId == ownerId).ToListAsync(ct);
         if (existingGames.Count == 0)
             return 0;
 
@@ -141,7 +260,6 @@ public sealed class DatabaseInitializer(
         var seedBySlug = seedItems.ToDictionary(x => x.Slug ?? SlugService.Slugify(x.Name), StringComparer.OrdinalIgnoreCase);
         var updatedCount = 0;
 
-        // 1. Retirar filas que pasaron a ser expansiones ricas dentro de su juego base
         var retiredRows = existingGames.Where(g => RetiredExpansionSlugs.Contains(g.Slug)).ToList();
         foreach (var row in retiredRows)
         {
@@ -149,7 +267,6 @@ public sealed class DatabaseInitializer(
             updatedCount++;
         }
 
-        // 2. Actualizar juegos existentes que matchean con el seed (por slug)
         foreach (var game in existingGames)
         {
             if (RetiredExpansionSlugs.Contains(game.Slug))
@@ -231,7 +348,6 @@ public sealed class DatabaseInitializer(
         var seedByName = seedExpansions.ToDictionary(e => e.Name, StringComparer.OrdinalIgnoreCase);
         var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Enriquecer las existentes que solo tenían nombre o datos incompletos
         foreach (var cur in current)
         {
             var lookupName = seedByName.ContainsKey(cur.Name)
@@ -262,7 +378,6 @@ public sealed class DatabaseInitializer(
             }
         }
 
-        // Agregar expansiones nuevas del seed (como Ciudades y Caballeros en Catan o Vol. 1 en Melómano)
         foreach (var s in seedExpansions)
         {
             if (added.Add(s.Name))

@@ -7,6 +7,7 @@ namespace JuegosMesa.Api.Controllers;
 
 [ApiController]
 [Route("api/bgg")]
+[Route("api/v1/bgg")]
 [Authorize]
 public sealed class BggController(BggLookupService bgg) : ControllerBase
 {

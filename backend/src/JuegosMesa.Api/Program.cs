@@ -2,6 +2,7 @@ using System.Text;
 using JuegosMesa.Api.Data;
 using JuegosMesa.Api.Domain;
 using JuegosMesa.Api.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.StaticFiles;
@@ -28,7 +29,8 @@ else
 
 builder.Services.AddSingleton<CoverStorageService>();
 builder.Services.AddSingleton<JwtTokenService>();
-builder.Services.AddSingleton<IPasswordHasher<AdminUser>, PasswordHasher<AdminUser>>();
+builder.Services.AddSingleton<EmailService>();
+builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<DatabaseInitializer>();
 
 builder.Services.AddHttpClient<BggLookupService>(client =>
@@ -48,7 +50,18 @@ var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "juegos-mesa-api";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "juegos-mesa-web";
 
 builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = "SmartAuth";
+        options.DefaultChallengeScheme = "SmartAuth";
+    })
+    .AddPolicyScheme("SmartAuth", "JWT or Personal API Token", options =>
+    {
+        options.ForwardDefaultSelector = context =>
+            ApiTokenAuthenticationHandler.ExtractApiToken(context.Request) is not null
+                ? ApiTokenAuthenticationHandler.SchemeName
+                : JwtBearerDefaults.AuthenticationScheme;
+    })
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -61,9 +74,14 @@ builder.Services
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
-    });
+    })
+    .AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(
+        ApiTokenAuthenticationHandler.SchemeName,
+        _ => { });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("WebSessionOnly", policy =>
+        policy.RequireAuthenticatedUser().RequireClaim("auth_method", "jwt"));
 
 builder.Services.AddCors(options =>
 {

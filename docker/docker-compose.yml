@@ -41,6 +41,9 @@ services:
       Jwt__Audience: ${JWT_AUDIENCE:-juegos-mesa-web}
       Admin__Username: ${ADMIN_USERNAME:-admin}
       Admin__Password: ${ADMIN_PASSWORD:-admin1234}
+      Admin__Slug: ${ADMIN_SLUG:-santi}
+      Admin__DisplayName: ${ADMIN_DISPLAY_NAME:-Santi}
+      App__PublicBaseUrl: ${APP_PUBLIC_URL:-http://localhost:8086}
       Storage__UploadsPath: /app/uploads
     volumes:
       - juegos_uploads:/app/uploads

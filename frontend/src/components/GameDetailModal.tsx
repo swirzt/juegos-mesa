@@ -3,9 +3,13 @@ import {
   Building2,
   Cake,
   Clock,
+  Copy,
   Dices,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gauge,
+  Globe,
   Layers,
   Pencil,
   Sparkles,
@@ -22,21 +26,25 @@ import { formatDuration, formatPlayers, moodToneClass } from '../utils/filterGam
 interface GameDetailModalProps {
   game: BoardGame | null;
   isAdmin: boolean;
+  canImport?: boolean;
   onClose: () => void;
   onEdit: (game: BoardGame) => void;
   onDelete: (game: BoardGame) => Promise<void>;
   onToggleFavorite: (game: BoardGame) => Promise<void>;
   onRecordPlay: (game: BoardGame, delta: number) => Promise<void>;
+  onImport?: (game: BoardGame) => void;
 }
 
 export function GameDetailModal({
   game,
   isAdmin,
+  canImport = false,
   onClose,
   onEdit,
   onDelete,
   onToggleFavorite,
   onRecordPlay,
+  onImport,
 }: GameDetailModalProps) {
   const [imgBroken, setImgBroken] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -102,6 +110,23 @@ export function GameDetailModal({
                 >
                   · BGG <ExternalLink size={12} />
                 </a>
+              )}
+              {isAdmin && (
+                <span className={`visibility-inline-tag vis-${game.visibility}`}>
+                  {game.visibility === 'public' ? (
+                    <>
+                      <Globe size={11} /> Público
+                    </>
+                  ) : game.visibility === 'private' ? (
+                    <>
+                      <EyeOff size={11} /> Privado
+                    </>
+                  ) : (
+                    <>
+                      <Eye size={11} /> Normal
+                    </>
+                  )}
+                </span>
               )}
             </div>
 
@@ -193,13 +218,26 @@ export function GameDetailModal({
               </div>
             )}
 
-            {game.notes && (
+            {isAdmin && game.notes && (
               <div className="detail-section detail-notes">
                 <h4 className="detail-section-title">
                   <StickyNote size={15} />
-                  Notas
+                  Notas personales (solo admin)
                 </h4>
                 <p>{game.notes}</p>
+              </div>
+            )}
+
+            {canImport && onImport && game.visibility === 'public' && (
+              <div className="detail-admin-bar">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => onImport(game)}
+                >
+                  <Copy size={15} />
+                  Importar copia a mi ludoteca
+                </button>
               </div>
             )}
 

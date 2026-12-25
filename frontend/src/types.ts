@@ -1,3 +1,32 @@
+export type GameVisibility = 'private' | 'normal' | 'public';
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  email: string | null;
+  displayName: string;
+  customSlug: string;
+  collectionTitle: string | null;
+  collectionSubtitle: string | null;
+  role: 'SuperAdmin' | 'User' | string;
+}
+
+export interface UserPublicProfile {
+  displayName: string;
+  customSlug: string;
+  collectionTitle: string;
+  collectionSubtitle: string | null;
+}
+
+export interface DirectoryUser {
+  customSlug: string;
+  displayName: string;
+  collectionTitle: string;
+  collectionSubtitle: string | null;
+  visibleGamesCount: number;
+  publicGamesCount: number;
+}
+
 export interface GameExpansion {
   name: string;
   summary: string | null;
@@ -11,6 +40,7 @@ export interface GameExpansion {
 
 export interface BoardGame {
   id: string;
+  ownerId: string;
   slug: string;
   name: string;
   minPlayers: number;
@@ -28,8 +58,23 @@ export interface BoardGame {
   bggId: number | null;
   isFavorite: boolean;
   playCount: number;
+  visibility: GameVisibility;
+  copiedFromGameId: string | null;
+  copiedFromOwner: string | null;
   createdAtUtc: string;
   updatedAtUtc: string;
+}
+
+export interface UserCatalogResponse {
+  owner: UserPublicProfile;
+  isOwner: boolean;
+  games: BoardGame[];
+}
+
+export interface CommunityGame {
+  game: BoardGame;
+  ownerDisplayName: string;
+  ownerSlug: string;
 }
 
 export interface UpsertBoardGamePayload {
@@ -48,6 +93,9 @@ export interface UpsertBoardGamePayload {
   bggId?: number | null;
   isFavorite?: boolean;
   playCount?: number;
+  visibility: GameVisibility;
+  copiedFromGameId?: string | null;
+  copiedFromOwner?: string | null;
 }
 
 export interface FacetCount {
@@ -68,6 +116,48 @@ export interface AuthSession {
   token: string;
   username: string;
   expiresAtUtc: string;
+  user: UserProfile;
+}
+
+export interface InvitePreview {
+  code: string;
+  recipientEmail: string | null;
+  expiresAtUtc: string;
+  valid: boolean;
+  message: string | null;
+}
+
+export interface InviteItem {
+  id: string;
+  code: string;
+  recipientEmail: string | null;
+  note: string | null;
+  status: 'active' | 'used' | 'expired' | 'revoked' | string;
+  createdAtUtc: string;
+  expiresAtUtc: string;
+  usedAtUtc: string | null;
+  usedByUsername: string | null;
+  revokedAtUtc: string | null;
+  registerUrl: string;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  customSlug: string;
+  email: string | null;
+  role: string;
+  gamesCount: number;
+  createdAtUtc: string;
+}
+
+export interface ApiTokenItem {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  createdAtUtc: string;
+  lastUsedAtUtc: string | null;
 }
 
 export interface BggSearchHit {
