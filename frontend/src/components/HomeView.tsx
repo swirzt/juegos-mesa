@@ -17,6 +17,7 @@ import { api } from '../api';
 import type { AuthSession, DirectoryUser } from '../types';
 import { navigate } from '../utils/router';
 import { normalizeText } from '../utils/filterGames';
+import { normalizePalette } from '../utils/palettes';
 
 interface HomeViewProps {
   session: AuthSession | null;
@@ -204,6 +205,7 @@ export function HomeView({
                       <a
                         key={u.customSlug}
                         href={`/${u.customSlug}`}
+                        data-palette={normalizePalette(u.themePalette)}
                         className={`directory-card ${isMine ? 'is-mine' : ''}`}
                         onClick={(e) => {
                           e.preventDefault();

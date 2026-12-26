@@ -234,12 +234,27 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
             Email: "mati@example.com",
             DisplayName: "Mati",
             CustomSlug: "mati_juegos",
-            Password: "mati-password-123"));
+            Password: "mati-password-123",
+            ThemePalette: "emerald"));
         Assert.Equal(HttpStatusCode.Created, regRes.StatusCode);
         var mati = await regRes.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(mati);
         Assert.Equal("mati_juegos", mati.User.CustomSlug);
+        Assert.Equal("emerald", mati.User.ThemePalette);
         Assert.Equal(UserRoles.User, mati.User.Role);
+
+        // 3b. Mati updates his page color palette to "sunset"
+        using var paletteReq = AuthedRequest(HttpMethod.Put, "/api/auth/profile", mati.Token, new UpdateProfileRequest(
+            DisplayName: "Mati",
+            CustomSlug: "mati_juegos",
+            Email: "mati@example.com",
+            CollectionTitle: "Ludoteca de Mati",
+            CollectionSubtitle: null,
+            ThemePalette: "sunset"));
+        var paletteRes = await _client.SendAsync(paletteReq);
+        Assert.Equal(HttpStatusCode.OK, paletteRes.StatusCode);
+        var updatedProfile = await paletteRes.Content.ReadFromJsonAsync<UserProfileDto>();
+        Assert.Equal("sunset", updatedProfile!.ThemePalette);
 
         // 4. Reusing the same invite code fails
         var reuseRes = await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(

@@ -99,6 +99,7 @@ export const api = {
     displayName: string;
     customSlug: string;
     password: string;
+    themePalette?: string;
   }) =>
     apiRequest<AuthSession>('/api/auth/register', {
       method: 'POST',
@@ -123,6 +124,7 @@ export const api = {
       email: string | null;
       collectionTitle: string | null;
       collectionSubtitle: string | null;
+      themePalette: string;
     },
   ) =>
     apiRequest<UserProfile>(

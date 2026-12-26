@@ -5,12 +5,14 @@ import {
   Dices,
   KeyRound,
   Moon,
+  Palette,
   Sun,
   UserPlus,
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
 import type { AuthSession, InvitePreview } from '../types';
+import { DEFAULT_PALETTE, THEME_PALETTES, type ThemePaletteId } from '../utils/palettes';
 import { navigate } from '../utils/router';
 
 interface RegisterViewProps {
@@ -55,9 +57,14 @@ export function RegisterView({
   const [slugCheck, setSlugCheck] = useState<{ available: boolean; message: string | null } | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [themePalette, setThemePalette] = useState<ThemePaletteId>(DEFAULT_PALETTE);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.palette = themePalette;
+  }, [themePalette]);
 
   useEffect(() => {
     const clean = formatInviteInput(inviteCode);
@@ -125,6 +132,7 @@ export function RegisterView({
         displayName: displayName.trim(),
         customSlug: customSlug.trim(),
         password,
+        themePalette,
       });
       onRegistered(session);
     } catch (err) {
@@ -275,6 +283,32 @@ export function RegisterView({
                     placeholder="••••••••"
                   />
                 </label>
+              </div>
+
+              <div className="field">
+                <span className="field-label-inline">
+                  <Palette size={14} /> Elegí la paleta de colores de tu página
+                </span>
+                <div className="palette-grid">
+                  {THEME_PALETTES.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`palette-card ${themePalette === p.id ? 'active' : ''}`}
+                      onClick={() => setThemePalette(p.id)}
+                    >
+                      <span className="palette-swatches" aria-hidden="true">
+                        {p.swatches.map((hex) => (
+                          <span key={hex} className="palette-dot" style={{ background: hex }} />
+                        ))}
+                      </span>
+                      <span className="palette-info">
+                        <strong>{p.name}</strong>
+                        <small>{p.tagline}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="modal-actions">

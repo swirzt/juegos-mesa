@@ -121,6 +121,7 @@ public sealed class DatabaseInitializer(
                 "CustomSlug" character varying(60) NOT NULL,
                 "CollectionTitle" character varying(120) NULL,
                 "CollectionSubtitle" character varying(260) NULL,
+                "ThemePalette" character varying(32) NOT NULL DEFAULT 'arcade',
                 "PasswordHash" character varying(500) NOT NULL,
                 "Role" character varying(32) NOT NULL DEFAULT 'User',
                 "CreatedAtUtc" timestamp with time zone NOT NULL,
@@ -130,6 +131,7 @@ public sealed class DatabaseInitializer(
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_Username" ON "Users" ("Username");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_CustomSlug" ON "Users" ("CustomSlug");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_Email" ON "Users" ("Email") WHERE "Email" IS NOT NULL;
+            ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "ThemePalette" character varying(32) NOT NULL DEFAULT 'arcade';
 
             CREATE TABLE IF NOT EXISTS "InviteTokens" (
                 "Id" uuid NOT NULL,

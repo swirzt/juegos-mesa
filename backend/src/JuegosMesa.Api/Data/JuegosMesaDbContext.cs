@@ -51,6 +51,7 @@ public sealed class JuegosMesaDbContext(DbContextOptions<JuegosMesaDbContext> op
             entity.Property(x => x.CustomSlug).HasMaxLength(60).IsRequired();
             entity.Property(x => x.CollectionTitle).HasMaxLength(120);
             entity.Property(x => x.CollectionSubtitle).HasMaxLength(260);
+            entity.Property(x => x.ThemePalette).HasMaxLength(32).IsRequired();
             entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Role).HasMaxLength(32).IsRequired();
         });

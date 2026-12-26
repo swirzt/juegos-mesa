@@ -8,6 +8,7 @@ import {
   Lock,
   LogOut,
   Moon,
+  Palette,
   Pencil,
   Plus,
   RotateCcw,
@@ -57,6 +58,7 @@ interface CatalogViewProps {
   onOpenSettings: () => void;
   onLogout: () => void;
   onToast: (message: string) => void;
+  onPaletteChange: (palette: string) => void;
 }
 
 export function CatalogView({
@@ -68,6 +70,7 @@ export function CatalogView({
   onOpenSettings,
   onLogout,
   onToast,
+  onPaletteChange,
 }: CatalogViewProps) {
   const [owner, setOwner] = useState<UserPublicProfile | null>(null);
   const [isOwner, setIsOwner] = useState(false);
@@ -130,6 +133,7 @@ export function CatalogView({
       setOwner(data.owner);
       setIsOwner(data.isOwner);
       setGames(data.games);
+      onPaletteChange(data.owner.themePalette);
       document.title = `${data.owner.collectionTitle} · Ludoteca`;
     } catch (err) {
       const status = (err as Error & { status?: number }).status;
@@ -143,7 +147,25 @@ export function CatalogView({
     } finally {
       setLoading(false);
     }
-  }, [userSlug, session?.token]);
+  }, [userSlug, session?.token, onPaletteChange]);
+
+  // Sincronizar si el usuario actualiza su propia paleta/título desde Ajustes
+  useEffect(() => {
+    if (!isOwner || !session) return;
+    setOwner((prev) =>
+      prev
+        ? {
+            ...prev,
+            displayName: session.user.displayName,
+            collectionTitle:
+              session.user.collectionTitle || `Ludoteca de ${session.user.displayName}`,
+            collectionSubtitle: session.user.collectionSubtitle,
+            themePalette: session.user.themePalette,
+          }
+        : prev,
+    );
+    onPaletteChange(session.user.themePalette);
+  }, [isOwner, session, onPaletteChange]);
 
   useEffect(() => {
     void fetchCatalog();
@@ -398,6 +420,15 @@ export function CatalogView({
                           >
                             <Copy size={15} />
                             <span className="hide-xs">Importar</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={onOpenSettings}
+                            title="Cambiar paleta de colores y perfil"
+                          >
+                            <Palette size={15} />
+                            <span className="hide-xs">Colores</span>
                           </button>
                           <button
                             type="button"

@@ -1,3 +1,5 @@
+import type { ThemePaletteId } from './utils/palettes';
+
 export type GameVisibility = 'private' | 'normal' | 'public';
 
 export interface UserProfile {
@@ -8,6 +10,7 @@ export interface UserProfile {
   customSlug: string;
   collectionTitle: string | null;
   collectionSubtitle: string | null;
+  themePalette: ThemePaletteId;
   role: 'SuperAdmin' | 'User' | string;
 }
 
@@ -16,6 +19,7 @@ export interface UserPublicProfile {
   customSlug: string;
   collectionTitle: string;
   collectionSubtitle: string | null;
+  themePalette: ThemePaletteId;
 }
 
 export interface DirectoryUser {
@@ -23,6 +27,7 @@ export interface DirectoryUser {
   displayName: string;
   collectionTitle: string;
   collectionSubtitle: string | null;
+  themePalette: ThemePaletteId;
   visibleGamesCount: number;
   publicGamesCount: number;
 }

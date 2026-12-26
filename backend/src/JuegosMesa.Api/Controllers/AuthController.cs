@@ -126,6 +126,7 @@ public sealed partial class AuthController(
             DisplayName = displayName,
             CustomSlug = customSlug,
             CollectionTitle = $"Ludoteca de {displayName}",
+            ThemePalette = ThemePalettes.Normalize(request.ThemePalette),
             Role = UserRoles.User,
             CreatedAtUtc = now,
             UpdatedAtUtc = now
@@ -219,6 +220,8 @@ public sealed partial class AuthController(
         user.Email = email;
         user.CollectionTitle = string.IsNullOrWhiteSpace(request.CollectionTitle) ? null : request.CollectionTitle.Trim();
         user.CollectionSubtitle = string.IsNullOrWhiteSpace(request.CollectionSubtitle) ? null : request.CollectionSubtitle.Trim();
+        if (!string.IsNullOrWhiteSpace(request.ThemePalette))
+            user.ThemePalette = ThemePalettes.Normalize(request.ThemePalette);
         user.UpdatedAtUtc = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);

@@ -11,6 +11,7 @@ public sealed record UserProfileDto(
     string CustomSlug,
     string? CollectionTitle,
     string? CollectionSubtitle,
+    string ThemePalette,
     string Role)
 {
     public static UserProfileDto FromEntity(AppUser u) => new(
@@ -21,6 +22,7 @@ public sealed record UserProfileDto(
         u.CustomSlug,
         u.CollectionTitle,
         u.CollectionSubtitle,
+        ThemePalettes.Normalize(u.ThemePalette),
         u.Role);
 }
 
@@ -28,13 +30,15 @@ public sealed record UserPublicProfileDto(
     string DisplayName,
     string CustomSlug,
     string CollectionTitle,
-    string? CollectionSubtitle)
+    string? CollectionSubtitle,
+    string ThemePalette)
 {
     public static UserPublicProfileDto FromEntity(AppUser u) => new(
         u.DisplayName,
         u.CustomSlug,
         string.IsNullOrWhiteSpace(u.CollectionTitle) ? $"Ludoteca de {u.DisplayName}" : u.CollectionTitle,
-        u.CollectionSubtitle);
+        u.CollectionSubtitle,
+        ThemePalettes.Normalize(u.ThemePalette));
 }
 
 public sealed record DirectoryUserDto(
@@ -42,6 +46,7 @@ public sealed record DirectoryUserDto(
     string DisplayName,
     string CollectionTitle,
     string? CollectionSubtitle,
+    string ThemePalette,
     int VisibleGamesCount,
     int PublicGamesCount);
 
@@ -61,7 +66,8 @@ public sealed record RegisterRequest(
     [EmailAddress, StringLength(160)] string? Email,
     [Required, StringLength(100, MinimumLength = 1)] string DisplayName,
     [Required, StringLength(48, MinimumLength = 2)] string CustomSlug,
-    [Required, StringLength(200, MinimumLength = 6)] string Password);
+    [Required, StringLength(200, MinimumLength = 6)] string Password,
+    [StringLength(32)] string? ThemePalette = null);
 
 public sealed record InvitePreviewDto(
     string Code,
@@ -75,7 +81,8 @@ public sealed record UpdateProfileRequest(
     [Required, StringLength(48, MinimumLength = 2)] string CustomSlug,
     [EmailAddress, StringLength(160)] string? Email,
     [StringLength(120)] string? CollectionTitle,
-    [StringLength(260)] string? CollectionSubtitle);
+    [StringLength(260)] string? CollectionSubtitle,
+    [StringLength(32)] string? ThemePalette = null);
 
 public sealed record ChangePasswordRequest(
     [Required, StringLength(200)] string CurrentPassword,

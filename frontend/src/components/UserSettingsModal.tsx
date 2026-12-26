@@ -7,6 +7,7 @@ import {
   KeyRound,
   Link2,
   Mail,
+  Palette,
   Plus,
   Settings,
   Shield,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { AdminUserSummary, ApiTokenItem, AuthSession, InviteItem, UserProfile } from '../types';
+import { normalizePalette, THEME_PALETTES, type ThemePaletteId } from '../utils/palettes';
 import { navigate } from '../utils/router';
 
 type SettingsTab = 'profile' | 'security' | 'developer' | 'invites';
@@ -29,6 +31,7 @@ interface UserSettingsModalProps {
   session: AuthSession;
   onClose: () => void;
   onProfileUpdated: (profile: UserProfile) => void;
+  onPreviewPalette: (palette: ThemePaletteId | null) => void;
   onToast: (message: string) => void;
 }
 
@@ -38,6 +41,7 @@ export function UserSettingsModal({
   session,
   onClose,
   onProfileUpdated,
+  onPreviewPalette,
   onToast,
 }: UserSettingsModalProps) {
   const isSuperAdmin = session.user.role === 'SuperAdmin';
@@ -49,6 +53,9 @@ export function UserSettingsModal({
   const [email, setEmail] = useState(session.user.email ?? '');
   const [collectionTitle, setCollectionTitle] = useState(session.user.collectionTitle ?? '');
   const [collectionSubtitle, setCollectionSubtitle] = useState(session.user.collectionSubtitle ?? '');
+  const [themePalette, setThemePalette] = useState<ThemePaletteId>(
+    normalizePalette(session.user.themePalette),
+  );
   const [slugCheck, setSlugCheck] = useState<{ available: boolean; message: string | null } | null>(null);
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -86,20 +93,24 @@ export function UserSettingsModal({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      onPreviewPalette(null);
+      return;
+    }
     setTab(initialTab === 'invites' && !isSuperAdmin ? 'profile' : initialTab);
     setDisplayName(session.user.displayName);
     setCustomSlug(session.user.customSlug);
     setEmail(session.user.email ?? '');
     setCollectionTitle(session.user.collectionTitle ?? '');
     setCollectionSubtitle(session.user.collectionSubtitle ?? '');
+    setThemePalette(normalizePalette(session.user.themePalette));
     setProfileError(null);
     setPwdError(null);
     setTokenError(null);
     setInviteError(null);
     setCreatedTokenPlain(null);
     setLastCreatedInvite(null);
-  }, [open, initialTab, isSuperAdmin, session.user]);
+  }, [open, initialTab, isSuperAdmin, session.user, onPreviewPalette]);
 
   useEffect(() => {
     if (!open || tab !== 'profile') return;
@@ -183,9 +194,11 @@ export function UserSettingsModal({
         email: email.trim() || null,
         collectionTitle: collectionTitle.trim() || null,
         collectionSubtitle: collectionSubtitle.trim() || null,
+        themePalette,
       });
+      onPreviewPalette(null);
       onProfileUpdated(updated);
-      onToast('Perfil y URL personalizada actualizados.');
+      onToast('Perfil, URL y paleta de colores guardados.');
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : 'No se pudo guardar el perfil.');
     } finally {
@@ -474,6 +487,35 @@ Cargá los siguientes juegos de mi colección (buscá los datos reales de jugado
                   placeholder="Elegí cuántos son, cuánto tiempo tienen y qué onda buscan..."
                 />
               </label>
+
+              <div className="field">
+                <span className="field-label-inline">
+                  <Palette size={14} /> Paleta de colores de tu página (vista previa en vivo)
+                </span>
+                <div className="palette-grid">
+                  {THEME_PALETTES.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`palette-card ${themePalette === p.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setThemePalette(p.id);
+                        onPreviewPalette(p.id);
+                      }}
+                    >
+                      <span className="palette-swatches" aria-hidden="true">
+                        {p.swatches.map((hex) => (
+                          <span key={hex} className="palette-dot" style={{ background: hex }} />
+                        ))}
+                      </span>
+                      <span className="palette-info">
+                        <strong>{p.name}</strong>
+                        <small>{p.tagline}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="modal-actions">
                 <button type="submit" className="btn btn-primary" disabled={profileBusy}>

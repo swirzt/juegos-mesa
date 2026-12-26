@@ -42,6 +42,7 @@ public sealed class CatalogController(JuegosMesaDbContext db) : ControllerBase
                 u.DisplayName,
                 profile.CollectionTitle,
                 u.CollectionSubtitle,
+                profile.ThemePalette,
                 stats.Visible,
                 stats.Public);
         }).ToList();

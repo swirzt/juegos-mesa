@@ -6,6 +6,7 @@ import { HomeView } from './components/HomeView';
 import { RegisterView } from './components/RegisterView';
 import { UserSettingsModal } from './components/UserSettingsModal';
 import type { AuthSession, UserProfile } from './types';
+import { DEFAULT_PALETTE, normalizePalette, type ThemePaletteId } from './utils/palettes';
 import { navigate, parseRoute, useRouter } from './utils/router';
 
 export function App() {
@@ -16,6 +17,8 @@ export function App() {
     const saved = localStorage.getItem('juegos_mesa_theme');
     return saved === 'light' ? 'light' : 'dark';
   });
+  const [pagePalette, setPagePalette] = useState<ThemePaletteId>(DEFAULT_PALETTE);
+  const [previewPalette, setPreviewPalette] = useState<ThemePaletteId | null>(null);
 
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession());
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -36,6 +39,16 @@ export function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('juegos_mesa_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (route.kind === 'home' || route.kind === 'directory') {
+      setPagePalette(DEFAULT_PALETTE);
+    }
+  }, [route.kind]);
+
+  useEffect(() => {
+    document.documentElement.dataset.palette = previewPalette ?? pagePalette;
+  }, [previewPalette, pagePalette]);
 
   // Verificar sesión guardada y refrescar perfil actual
   useEffect(() => {
@@ -94,6 +107,10 @@ export function App() {
     showToast('Sesión cerrada.');
   }, [showToast]);
 
+  const handlePaletteChange = useCallback((palette: string) => {
+    setPagePalette(normalizePalette(palette));
+  }, []);
+
   const handleProfileUpdated = useCallback(
     (updatedProfile: UserProfile) => {
       if (!session) return;
@@ -140,6 +157,7 @@ export function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onLogout={handleLogout}
           onToast={showToast}
+          onPaletteChange={handlePaletteChange}
         />
       )}
 
@@ -155,8 +173,12 @@ export function App() {
         <UserSettingsModal
           open={settingsOpen}
           session={session}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => {
+            setPreviewPalette(null);
+            setSettingsOpen(false);
+          }}
           onProfileUpdated={handleProfileUpdated}
+          onPreviewPalette={setPreviewPalette}
           onToast={showToast}
         />
       )}
