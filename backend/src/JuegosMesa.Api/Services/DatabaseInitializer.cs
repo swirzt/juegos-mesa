@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using JuegosMesa.Api.Data;
 using JuegosMesa.Api.Domain;
@@ -173,33 +174,93 @@ public sealed class DatabaseInitializer(
             ct);
 
         // Migrar usuarios existentes de la tabla legacy "AdminUsers" hacia "Users" si "Users" todavía está vacía
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            DO $$
-            BEGIN
-                IF to_regclass('"AdminUsers"') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Users") THEN
-                    INSERT INTO "Users" (
-                        "Id", "Username", "Email", "DisplayName", "CustomSlug",
-                        "CollectionTitle", "CollectionSubtitle", "PasswordHash", "Role",
-                        "CreatedAtUtc", "UpdatedAtUtc"
-                    )
-                    SELECT
-                        "Id",
-                        "Username",
-                        NULL,
-                        CASE WHEN ROW_NUMBER() OVER (ORDER BY "CreatedAtUtc" ASC) = 1 THEN {defaultAdminDisplayName} ELSE "Username" END,
-                        CASE WHEN ROW_NUMBER() OVER (ORDER BY "CreatedAtUtc" ASC) = 1 THEN {defaultAdminSlug} ELSE "Username" END,
-                        CASE WHEN ROW_NUMBER() OVER (ORDER BY "CreatedAtUtc" ASC) = 1 THEN 'Mis Juegos de Mesa' ELSE NULL END,
-                        NULL,
-                        "PasswordHash",
-                        'SuperAdmin',
-                        "CreatedAtUtc",
-                        "UpdatedAtUtc"
-                    FROM "AdminUsers";
-                END IF;
-            END $$;
-            """,
-            ct);
+        await MigrateLegacyAdminUsersAsync(defaultAdminSlug, defaultAdminDisplayName, ct);
+    }
+
+    private async Task MigrateLegacyAdminUsersAsync(
+        string defaultAdminSlug,
+        string defaultAdminDisplayName,
+        CancellationToken ct)
+    {
+        if (await db.Users.AnyAsync(ct))
+            return;
+
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != ConnectionState.Open;
+        if (shouldClose)
+            await conn.OpenAsync(ct);
+
+        try
+        {
+            await using (var checkCmd = conn.CreateCommand())
+            {
+                checkCmd.CommandText = """SELECT to_regclass('"AdminUsers"') IS NOT NULL;""";
+                var existsObj = await checkCmd.ExecuteScalarAsync(ct);
+                if (existsObj is not true)
+                    return;
+            }
+
+            var legacyRows = new List<(Guid Id, string Username, string PasswordHash, DateTime CreatedAtUtc, DateTime UpdatedAtUtc)>();
+            await using (var selectCmd = conn.CreateCommand())
+            {
+                selectCmd.CommandText = """
+                    SELECT "Id", "Username", "PasswordHash", "CreatedAtUtc", "UpdatedAtUtc"
+                    FROM "AdminUsers"
+                    ORDER BY "CreatedAtUtc" ASC;
+                    """;
+
+                await using var reader = await selectCmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    var id = reader.GetGuid(0);
+                    var username = reader.GetString(1);
+                    var passwordHash = reader.GetString(2);
+                    var createdAt = DateTime.SpecifyKind(reader.GetDateTime(3), DateTimeKind.Utc);
+                    var updatedAt = DateTime.SpecifyKind(reader.GetDateTime(4), DateTimeKind.Utc);
+                    legacyRows.Add((id, username, passwordHash, createdAt, updatedAt));
+                }
+            }
+
+            if (legacyRows.Count == 0)
+                return;
+
+            var usedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < legacyRows.Count; i++)
+            {
+                var row = legacyRows[i];
+                var baseSlug = i == 0 ? defaultAdminSlug : SlugService.NormalizeUserSlug(row.Username);
+                if (!SlugService.ValidateUserSlug(baseSlug).Valid)
+                    baseSlug = $"user-{i + 1}";
+
+                var candidateSlug = baseSlug;
+                var suffix = 2;
+                while (!usedSlugs.Add(candidateSlug))
+                    candidateSlug = $"{baseSlug}-{suffix++}";
+
+                db.Users.Add(new AppUser
+                {
+                    Id = row.Id,
+                    Username = row.Username.Trim().ToLowerInvariant(),
+                    Email = null,
+                    DisplayName = i == 0 ? defaultAdminDisplayName : row.Username,
+                    CustomSlug = candidateSlug,
+                    CollectionTitle = i == 0 ? "Mis Juegos de Mesa" : $"Ludoteca de {row.Username}",
+                    CollectionSubtitle = null,
+                    PasswordHash = row.PasswordHash,
+                    Role = UserRoles.SuperAdmin,
+                    CreatedAtUtc = row.CreatedAtUtc,
+                    UpdatedAtUtc = row.UpdatedAtUtc
+                });
+            }
+
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Se migraron {Count} usuarios legacy desde AdminUsers hacia Users.", legacyRows.Count);
+        }
+        finally
+        {
+            if (shouldClose)
+                await conn.CloseAsync();
+        }
     }
 
     private async Task SeedFreshCatalogAsync(Guid ownerId, CancellationToken ct)

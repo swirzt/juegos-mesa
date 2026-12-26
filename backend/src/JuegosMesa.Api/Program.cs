@@ -107,7 +107,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        app.Logger.LogWarning(ex, "No se pudo inicializar la base de datos al arrancar.");
+        app.Logger.LogError(ex, "Error crítico al inicializar o migrar la base de datos al arrancar.");
     }
 }
 
