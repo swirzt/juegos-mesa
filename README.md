@@ -132,4 +132,8 @@ Actualmente el backend inicializa el esquema con `EnsureCreated` y ajustes aditi
    ./deploy.sh v0.2.0
    ```
 
+### Analytics (opcional)
+
+Para activar Cloudflare Web Analytics, definir `CF_BEACON_TOKEN` en `docker/.env` y recrear el contenedor `web`. El script se inyecta al servir el HTML, así que el token no queda en el repo ni en las imágenes.
+
 En producción el reverse proxy del host se publica con **Caddy** apuntando a `http://127.0.0.1:8086`. El archivo [`docker/nginx.host.example.conf`](docker/nginx.host.example.conf) se mantiene únicamente como ejemplo de referencia para Nginx.
