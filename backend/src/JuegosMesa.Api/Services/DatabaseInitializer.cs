@@ -163,6 +163,7 @@ public sealed class DatabaseInitializer(
             CREATE INDEX IF NOT EXISTS "IX_ApiTokens_UserId" ON "ApiTokens" ("UserId");
 
             ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "BggId" integer NULL;
+            ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "MaxDurationMinutes" integer NULL;
             ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "OwnerId" uuid NULL;
             ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "Visibility" integer NOT NULL DEFAULT 2;
             ALTER TABLE "BoardGames" ADD COLUMN IF NOT EXISTS "CopiedFromGameId" uuid NULL;
@@ -285,6 +286,9 @@ public sealed class DatabaseInitializer(
             Moods = item.Moods?.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [],
             MinAge = Math.Max(1, item.MinAge),
             DurationMinutes = item.DurationMinutes,
+            MaxDurationMinutes = item.DurationMinutes.HasValue && item.MaxDurationMinutes.HasValue && item.MaxDurationMinutes.Value > item.DurationMinutes.Value
+                ? item.MaxDurationMinutes
+                : null,
             DurationEstimated = item.DurationEstimated,
             Expansions = item.Expansions ?? [],
             Description = item.Description?.Trim() ?? string.Empty,
@@ -432,7 +436,8 @@ public sealed class DatabaseInitializer(
                     NewMaxPlayers = cur.NewMaxPlayers ?? s.NewMaxPlayers,
                     Difficulty = string.IsNullOrWhiteSpace(cur.Difficulty) ? s.Difficulty : cur.Difficulty,
                     MinAge = cur.MinAge ?? s.MinAge,
-                    DurationMinutes = cur.DurationMinutes ?? s.DurationMinutes
+                    DurationMinutes = cur.DurationMinutes ?? s.DurationMinutes,
+                    MaxDurationMinutes = cur.MaxDurationMinutes ?? s.MaxDurationMinutes
                 });
             }
             else if (added.Add(cur.Name))
@@ -477,6 +482,7 @@ public sealed class DatabaseInitializer(
         public List<string>? Moods { get; set; }
         public int MinAge { get; set; }
         public int? DurationMinutes { get; set; }
+        public int? MaxDurationMinutes { get; set; }
         public bool DurationEstimated { get; set; }
         public List<GameExpansion>? Expansions { get; set; }
         public string? Description { get; set; }

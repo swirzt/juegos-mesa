@@ -203,11 +203,17 @@ export function GameDetailModal({
                             {exp.minAge && exp.minAge !== game.minAge && (
                               <span className="exp-meta-pill">{exp.minAge}+</span>
                             )}
-                            {exp.durationMinutes && exp.durationMinutes !== game.durationMinutes && (
-                              <span className="exp-meta-pill">
-                                <Clock size={11} /> {exp.durationMinutes} min
-                              </span>
-                            )}
+                            {exp.durationMinutes &&
+                              (exp.durationMinutes !== game.durationMinutes ||
+                                (exp.maxDurationMinutes ?? null) !== (game.maxDurationMinutes ?? null)) && (
+                                <span className="exp-meta-pill">
+                                  <Clock size={11} />{' '}
+                                  {formatDuration({
+                                    durationMinutes: exp.durationMinutes,
+                                    maxDurationMinutes: exp.maxDurationMinutes,
+                                  })}
+                                </span>
+                              )}
                           </div>
                         </div>
                         {exp.summary && <p className="expansion-card-summary">{exp.summary}</p>}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Clock,
   Copy,
   Dices,
   Download,
@@ -35,18 +36,20 @@ import {
   filterAndSortGames,
   filtersFromSearchParams,
   filtersToSearchParams,
+  formatDurationFilterLabel,
   moodToneClass,
   normalizeText,
 } from '../utils/filterGames';
 import { navigate } from '../utils/router';
 
 const PLAYER_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
-const DURATION_OPTIONS = [
-  { label: 'Cualquier duración', value: null },
-  { label: 'Hasta 15 min', value: 15 },
-  { label: 'Hasta 30 min', value: 30 },
-  { label: 'Hasta 45 min', value: 45 },
-  { label: 'Hasta 60 min', value: 60 },
+const DURATION_PRESETS: Array<{ label: string; min: number | null; max: number | null }> = [
+  { label: 'Todas', min: null, max: null },
+  { label: '≤ 15 min', min: null, max: 15 },
+  { label: '15–30 min', min: 15, max: 30 },
+  { label: '30–60 min', min: 30, max: 60 },
+  { label: '60–120 min', min: 60, max: 120 },
+  { label: '120+ min', min: 120, max: null },
 ];
 
 interface CatalogViewProps {
@@ -86,7 +89,17 @@ export function CatalogView({
     filtersFromSearchParams(window.location.search),
   );
   const [onlyPrivateFilter, setOnlyPrivateFilter] = useState(false);
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [showMoreFilters, setShowMoreFilters] = useState(() => {
+    const init = filtersFromSearchParams(window.location.search);
+    return Boolean(
+      init.minDuration !== null ||
+        init.maxDuration !== null ||
+        init.publisher ||
+        init.ageMode !== 'all' ||
+        init.hasExpansions ||
+        init.onlyFavorites,
+    );
+  });
 
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -184,6 +197,10 @@ export function CatalogView({
   const activeFilterCount = useMemo(
     () => countActiveFilters(filters) + (onlyPrivateFilter ? 1 : 0),
     [filters, onlyPrivateFilter],
+  );
+  const durationFilterSummary = useMemo(
+    () => formatDurationFilterLabel(filters.minDuration, filters.maxDuration),
+    [filters.minDuration, filters.maxDuration],
   );
 
   const selectedGame = useMemo(
@@ -631,24 +648,86 @@ export function CatalogView({
 
           {showMoreFilters && (
             <div className="advanced-filters">
-              <label className="select-field">
-                <span>Duración</span>
-                <select
-                  value={filters.maxDuration ?? ''}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      maxDuration: e.target.value ? Number(e.target.value) : null,
-                    }))
-                  }
-                >
-                  {DURATION_OPTIONS.map((opt) => (
-                    <option key={opt.label} value={opt.value ?? ''}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="duration-filter-block">
+                <div className="duration-filter-head">
+                  <span className="field-label-inline">
+                    <Clock size={13} /> Tiempo de juego (min)
+                  </span>
+                  {(filters.minDuration !== null || filters.maxDuration !== null) && (
+                    <button
+                      type="button"
+                      className="duration-clear-btn"
+                      onClick={() =>
+                        setFilters((prev) => ({ ...prev, minDuration: null, maxDuration: null }))
+                      }
+                    >
+                      <X size={12} /> Quitar
+                    </button>
+                  )}
+                </div>
+
+                <div className="duration-filter-controls">
+                  <div className="duration-presets" role="group" aria-label="Rangos rápidos de duración">
+                    {DURATION_PRESETS.map((preset) => {
+                      const active =
+                        filters.minDuration === preset.min && filters.maxDuration === preset.max;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          className={`pill-btn ${active ? 'active' : ''}`}
+                          onClick={() =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              minDuration: active ? null : preset.min,
+                              maxDuration: active ? null : preset.max,
+                            }))
+                          }
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="duration-custom-inputs">
+                    <input
+                      type="number"
+                      min={1}
+                      max={1440}
+                      value={filters.minDuration ?? ''}
+                      placeholder="Desde"
+                      aria-label="Duración mínima en minutos"
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        const num = raw ? Number(raw) : null;
+                        setFilters((prev) => ({
+                          ...prev,
+                          minDuration: num && num > 0 ? num : null,
+                        }));
+                      }}
+                    />
+                    <span aria-hidden="true">–</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={1440}
+                      value={filters.maxDuration ?? ''}
+                      placeholder="Hasta"
+                      aria-label="Duración máxima en minutos"
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        const num = raw ? Number(raw) : null;
+                        setFilters((prev) => ({
+                          ...prev,
+                          maxDuration: num && num > 0 ? num : null,
+                        }));
+                      }}
+                    />
+                    <span className="duration-unit">min</span>
+                  </div>
+                </div>
+              </div>
 
               <label className="select-field">
                 <span>Editorial</span>
@@ -736,6 +815,7 @@ export function CatalogView({
             <span>
               Mostrando <strong>{visibleGames.length}</strong> de {scopedGames.length} juegos
               {filters.players ? ` para ${filters.players} ${filters.players === 1 ? 'jugador' : 'jugadores'}` : ''}
+              {durationFilterSummary ? ` · ${durationFilterSummary}` : ''}
             </span>
             {activeFilterCount > 0 && (
               <button type="button" className="reset-link" onClick={resetFilters}>

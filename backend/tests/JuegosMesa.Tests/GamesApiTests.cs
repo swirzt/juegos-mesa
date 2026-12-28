@@ -407,6 +407,188 @@ public sealed class GamesApiTests : IClassFixture<JuegosMesaFactory>
     }
 
     [Fact]
+    public async Task Duration_Ranges_And_Fixed_Values_Validate_Persist_Filter_And_Sort()
+    {
+        var login = await LoginAsync("admin", "test-secret-123");
+
+        // 1. Invalid range: max < min -> 400
+        using var badRangeReq = AuthedRequest(HttpMethod.Post, "/api/games", login.Token, new UpsertBoardGameRequest(
+            Name: "Rango Inválido",
+            MinPlayers: 2,
+            MaxPlayers: 4,
+            UnlimitedPlayers: false,
+            Publisher: "Devir",
+            Moods: ["Estrategia"],
+            MinAge: 10,
+            DurationMinutes: 60,
+            Expansions: [],
+            Description: "No debe guardarse",
+            Notes: null,
+            ImageUrl: null,
+            BggId: null,
+            IsFavorite: false,
+            PlayCount: 0,
+            Visibility: "normal",
+            MaxDurationMinutes: 30));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(badRangeReq)).StatusCode);
+
+        // 2. Invalid range: max without min -> 400
+        using var maxOnlyReq = AuthedRequest(HttpMethod.Post, "/api/games", login.Token, new UpsertBoardGameRequest(
+            Name: "Solo Max",
+            MinPlayers: 2,
+            MaxPlayers: 4,
+            UnlimitedPlayers: false,
+            Publisher: "Devir",
+            Moods: ["Estrategia"],
+            MinAge: 10,
+            DurationMinutes: null,
+            Expansions: [],
+            Description: "No debe guardarse",
+            Notes: null,
+            ImageUrl: null,
+            BggId: null,
+            IsFavorite: false,
+            PlayCount: 0,
+            Visibility: "normal",
+            MaxDurationMinutes: 60));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(maxOnlyReq)).StatusCode);
+
+        // 3. Create range game (35-75 min), fixed game (45 min, normalized from 45-45), and long range game (90-150 min)
+        using var rangeReq = AuthedRequest(HttpMethod.Post, "/api/games", login.Token, new UpsertBoardGameRequest(
+            Name: "ZZ-Rango-Medio",
+            MinPlayers: 2,
+            MaxPlayers: 4,
+            UnlimitedPlayers: false,
+            Publisher: "Devir",
+            Moods: ["Estrategia"],
+            MinAge: 10,
+            DurationMinutes: 35,
+            Expansions: [],
+            Description: "Juego con rango 35-75",
+            Notes: null,
+            ImageUrl: null,
+            BggId: null,
+            IsFavorite: false,
+            PlayCount: 0,
+            Visibility: "normal",
+            MaxDurationMinutes: 75));
+        var rangeRes = await _client.SendAsync(rangeReq);
+        Assert.Equal(HttpStatusCode.Created, rangeRes.StatusCode);
+        var rangeGame = await rangeRes.Content.ReadFromJsonAsync<BoardGameDto>();
+        Assert.NotNull(rangeGame);
+        Assert.Equal(35, rangeGame.DurationMinutes);
+        Assert.Equal(75, rangeGame.MaxDurationMinutes);
+
+        using var fixedNormReq = AuthedRequest(HttpMethod.Post, "/api/games", login.Token, new UpsertBoardGameRequest(
+            Name: "ZZ-Fijo-45",
+            MinPlayers: 2,
+            MaxPlayers: 4,
+            UnlimitedPlayers: false,
+            Publisher: "Devir",
+            Moods: ["Estrategia"],
+            MinAge: 10,
+            DurationMinutes: 45,
+            Expansions: [],
+            Description: "Juego con duración fija 45",
+            Notes: null,
+            ImageUrl: null,
+            BggId: null,
+            IsFavorite: false,
+            PlayCount: 0,
+            Visibility: "normal",
+            MaxDurationMinutes: 45));
+        var fixedNormRes = await _client.SendAsync(fixedNormReq);
+        Assert.Equal(HttpStatusCode.Created, fixedNormRes.StatusCode);
+        var fixedGame = await fixedNormRes.Content.ReadFromJsonAsync<BoardGameDto>();
+        Assert.NotNull(fixedGame);
+        Assert.Equal(45, fixedGame.DurationMinutes);
+        Assert.Null(fixedGame.MaxDurationMinutes);
+
+        using var longRangeReq = AuthedRequest(HttpMethod.Post, "/api/games", login.Token, new UpsertBoardGameRequest(
+            Name: "ZZ-Rango-Largo",
+            MinPlayers: 2,
+            MaxPlayers: 4,
+            UnlimitedPlayers: false,
+            Publisher: "Devir",
+            Moods: ["Estrategia"],
+            MinAge: 10,
+            DurationMinutes: 90,
+            Expansions: [],
+            Description: "Juego largo 90-150",
+            Notes: null,
+            ImageUrl: null,
+            BggId: null,
+            IsFavorite: false,
+            PlayCount: 0,
+            Visibility: "normal",
+            MaxDurationMinutes: 150));
+        var longRangeRes = await _client.SendAsync(longRangeReq);
+        Assert.Equal(HttpStatusCode.Created, longRangeRes.StatusCode);
+        var longGame = await longRangeRes.Content.ReadFromJsonAsync<BoardGameDto>();
+        Assert.NotNull(longGame);
+
+        try
+        {
+            // Filter: exact 45 min (min=45&max=45) -> matches ZZ-Fijo-45 (45) and ZZ-Rango-Medio (35-75), excludes ZZ-Rango-Largo (90-150)
+            var at45 = await _client.GetFromJsonAsync<List<BoardGameDto>>("/api/games?q=ZZ-&minDuration=45&maxDuration=45");
+            Assert.NotNull(at45);
+            Assert.Equal(2, at45.Count);
+            Assert.Contains(at45, g => g.Id == fixedGame.Id);
+            Assert.Contains(at45, g => g.Id == rangeGame.Id);
+
+            // Filter: minDuration=70 -> matches ZZ-Rango-Medio (max 75) and ZZ-Rango-Largo (90-150), excludes ZZ-Fijo-45 (45)
+            var from70 = await _client.GetFromJsonAsync<List<BoardGameDto>>("/api/games?q=ZZ-&minDuration=70");
+            Assert.NotNull(from70);
+            Assert.Equal(2, from70.Count);
+            Assert.Contains(from70, g => g.Id == rangeGame.Id);
+            Assert.Contains(from70, g => g.Id == longGame.Id);
+
+            // Filter: maxDuration=40 -> matches only ZZ-Rango-Medio (min 35)
+            var upTo40 = await _client.GetFromJsonAsync<List<BoardGameDto>>("/api/games?q=ZZ-&maxDuration=40");
+            Assert.NotNull(upTo40);
+            Assert.Single(upTo40, g => g.Id == rangeGame.Id);
+
+            // Sort duration-desc: ZZ-Rango-Largo (150), ZZ-Rango-Medio (75), ZZ-Fijo-45 (45)
+            var sortedDesc = await _client.GetFromJsonAsync<List<BoardGameDto>>("/api/games?q=ZZ-&sort=duration-desc");
+            Assert.NotNull(sortedDesc);
+            Assert.Equal([longGame.Id, rangeGame.Id, fixedGame.Id], sortedDesc.Select(g => g.Id).ToList());
+
+            // Update rangeGame back to fixed 50 min
+            using var updateReq = AuthedRequest(HttpMethod.Put, $"/api/games/{rangeGame.Id}", login.Token, new UpsertBoardGameRequest(
+                Name: "ZZ-Rango-Medio",
+                MinPlayers: 2,
+                MaxPlayers: 4,
+                UnlimitedPlayers: false,
+                Publisher: "Devir",
+                Moods: ["Estrategia"],
+                MinAge: 10,
+                DurationMinutes: 50,
+                Expansions: [],
+                Description: "Ahora fijo 50",
+                Notes: null,
+                ImageUrl: null,
+                BggId: null,
+                IsFavorite: false,
+                PlayCount: 0,
+                Visibility: "normal",
+                MaxDurationMinutes: null));
+            var updateRes = await _client.SendAsync(updateReq);
+            Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
+            var updated = await updateRes.Content.ReadFromJsonAsync<BoardGameDto>();
+            Assert.Equal(50, updated!.DurationMinutes);
+            Assert.Null(updated.MaxDurationMinutes);
+        }
+        finally
+        {
+            foreach (var id in new[] { rangeGame.Id, fixedGame.Id, longGame.Id })
+            {
+                using var del = AuthedRequest(HttpMethod.Delete, $"/api/games/{id}", login.Token);
+                await _client.SendAsync(del);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Seed_Covers_And_Upload_Work()
     {
         var res = await _client.GetAsync("/uploads/covers/catan.webp");

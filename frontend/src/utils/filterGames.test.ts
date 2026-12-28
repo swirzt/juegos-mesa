@@ -3,7 +3,12 @@ import type { BoardGame } from '../types';
 import {
   DEFAULT_FILTERS,
   computeFacets,
+  countActiveFilters,
   filterAndSortGames,
+  filtersFromSearchParams,
+  filtersToSearchParams,
+  formatDuration,
+  formatDurationFilterLabel,
   formatPlayers,
 } from './filterGames';
 
@@ -19,7 +24,8 @@ const SAMPLE: BoardGame[] = [
     publisher: 'Devir',
     moods: ['Estrategia', 'Familiar'],
     minAge: 10,
-    durationMinutes: 120,
+    durationMinutes: 60,
+    maxDurationMinutes: 120,
     durationEstimated: false,
     expansions: [
       {
@@ -56,7 +62,8 @@ const SAMPLE: BoardGame[] = [
     publisher: 'Buró',
     moods: ['Picante +18', 'Party'],
     minAge: 18,
-    durationMinutes: 60,
+    durationMinutes: 30,
+    maxDurationMinutes: 60,
     durationEstimated: false,
     expansions: [
       {
@@ -93,7 +100,8 @@ const SAMPLE: BoardGame[] = [
     publisher: 'Maldón',
     moods: ['Trivia', 'Familiar'],
     minAge: 15,
-    durationMinutes: 60,
+    durationMinutes: 45,
+    maxDurationMinutes: null,
     durationEstimated: false,
     expansions: [],
     description: 'Preguntas de cultura general.',
@@ -139,5 +147,92 @@ describe('filterAndSortGames', () => {
     const facets = computeFacets(SAMPLE);
     expect(facets.moods[0]).toEqual({ name: 'Familiar', count: 2 });
     expect(facets.publishers).toHaveLength(3);
+  });
+
+  it('formats fixed durations, duration ranges, hours and missing durations', () => {
+    expect(formatDuration({ durationMinutes: null, maxDurationMinutes: null })).toBe('Varía');
+    expect(formatDuration({ durationMinutes: 30, maxDurationMinutes: null })).toBe('30 min');
+    expect(formatDuration({ durationMinutes: 60, maxDurationMinutes: null })).toBe('1 h');
+    expect(formatDuration({ durationMinutes: 30, maxDurationMinutes: 30 })).toBe('30 min');
+    expect(formatDuration({ durationMinutes: 30, maxDurationMinutes: 60 })).toBe('30–60 min');
+    expect(formatDuration({ durationMinutes: 60, maxDurationMinutes: 120 })).toBe('1–2 h');
+    expect(formatDuration({ durationMinutes: 60, maxDurationMinutes: 90 })).toBe('60–90 min');
+    expect(
+      formatDuration({ durationMinutes: 30, maxDurationMinutes: 45, durationEstimated: true }),
+    ).toBe('~30–45 min');
+
+    expect(formatDurationFilterLabel(null, null)).toBeNull();
+    expect(formatDurationFilterLabel(null, 30)).toBe('hasta 30 min');
+    expect(formatDurationFilterLabel(60, null)).toBe('desde 1 h');
+    expect(formatDurationFilterLabel(30, 60)).toBe('30–60 min');
+    expect(formatDurationFilterLabel(45, 45)).toBe('45 min');
+  });
+
+  it('filters by fixed duration and duration ranges using interval overlap', () => {
+    // SAMPLE durations: catan = 60-120, hdp = 30-60, erudito = 45 (fixed)
+    const upTo45 = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, maxDuration: 45 });
+    expect(upTo45.map((g) => g.slug)).toEqual(['erudito', 'hdp']);
+
+    const from60 = filterAndSortGames(SAMPLE, { ...DEFAULT_FILTERS, minDuration: 60 });
+    expect(from60.map((g) => g.slug)).toEqual(['catan', 'hdp']);
+
+    const exact45 = filterAndSortGames(SAMPLE, {
+      ...DEFAULT_FILTERS,
+      minDuration: 45,
+      maxDuration: 45,
+    });
+    expect(exact45.map((g) => g.slug)).toEqual(['erudito', 'hdp']);
+
+    const between90And150 = filterAndSortGames(SAMPLE, {
+      ...DEFAULT_FILTERS,
+      minDuration: 90,
+      maxDuration: 150,
+    });
+    expect(between90And150.map((g) => g.slug)).toEqual(['catan']);
+
+    const withMissing = [
+      ...SAMPLE,
+      {
+        ...SAMPLE[2],
+        id: '4',
+        slug: 'sin-duracion',
+        name: 'Sin duración',
+        durationMinutes: null,
+        maxDurationMinutes: null,
+      },
+    ];
+    const filtered = filterAndSortGames(withMissing, { ...DEFAULT_FILTERS, maxDuration: 120 });
+    expect(filtered.map((g) => g.slug)).not.toContain('sin-duracion');
+  });
+
+  it('sorts by duration-asc and duration-desc considering range bounds', () => {
+    const extra: BoardGame[] = [
+      ...SAMPLE,
+      {
+        ...SAMPLE[2],
+        id: '4',
+        slug: 'rapido-fijo',
+        name: 'Rápido Fijo',
+        durationMinutes: 30,
+        maxDurationMinutes: null,
+      },
+    ];
+
+    // Fastest first: rapido-fijo (30), hdp (30-60), erudito (45), catan (60-120)
+    const asc = filterAndSortGames(extra, { ...DEFAULT_FILTERS, sort: 'duration-asc' });
+    expect(asc.map((g) => g.slug)).toEqual(['rapido-fijo', 'hdp', 'erudito', 'catan']);
+
+    // Longest first: catan (max 120), hdp (max 60), erudito (max 45), rapido-fijo (max 30)
+    const desc = filterAndSortGames(extra, { ...DEFAULT_FILTERS, sort: 'duration-desc' });
+    expect(desc.map((g) => g.slug)).toEqual(['catan', 'hdp', 'erudito', 'rapido-fijo']);
+  });
+
+  it('serializes and counts minDuration and maxDuration in URL params', () => {
+    const state = { ...DEFAULT_FILTERS, minDuration: 30, maxDuration: 60 };
+    expect(countActiveFilters(state)).toBe(1);
+
+    const search = filtersToSearchParams(state);
+    expect(search).toBe('?minDuration=30&maxDuration=60');
+    expect(filtersFromSearchParams(search)).toEqual(state);
   });
 });

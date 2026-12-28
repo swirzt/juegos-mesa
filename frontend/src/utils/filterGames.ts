@@ -5,6 +5,7 @@ export const DEFAULT_FILTERS: FilterState = {
   players: null,
   moods: [],
   publisher: '',
+  minDuration: null,
   maxDuration: null,
   ageMode: 'all',
   hasExpansions: false,
@@ -48,14 +49,56 @@ export function formatPlayers(
   return `${game.minPlayers}–${game.maxPlayers}`;
 }
 
-export function formatDuration(game: Pick<BoardGame, 'durationMinutes' | 'durationEstimated'>): string {
-  if (!game.durationMinutes) return 'Varía';
+export function getDurationBounds(
+  game: Pick<BoardGame, 'durationMinutes'> & { maxDurationMinutes?: number | null },
+): { min: number; max: number } | null {
+  if (!game.durationMinutes || game.durationMinutes <= 0) return null;
+  const min = game.durationMinutes;
+  const max =
+    game.maxDurationMinutes && game.maxDurationMinutes > min ? game.maxDurationMinutes : min;
+  return { min, max };
+}
+
+export function formatDuration(
+  game: Pick<BoardGame, 'durationMinutes'> & {
+    maxDurationMinutes?: number | null;
+    durationEstimated?: boolean;
+  },
+): string {
+  const bounds = getDurationBounds(game);
+  if (!bounds) return 'Varía';
   const prefix = game.durationEstimated ? '~' : '';
-  if (game.durationMinutes >= 60 && game.durationMinutes % 60 === 0) {
-    const hrs = game.durationMinutes / 60;
+  if (bounds.max > bounds.min) {
+    if (bounds.min >= 60 && bounds.min % 60 === 0 && bounds.max >= 60 && bounds.max % 60 === 0) {
+      return `${prefix}${bounds.min / 60}–${bounds.max / 60} h`;
+    }
+    return `${prefix}${bounds.min}–${bounds.max} min`;
+  }
+  if (bounds.min >= 60 && bounds.min % 60 === 0) {
+    const hrs = bounds.min / 60;
     return `${prefix}${hrs} h`;
   }
-  return `${prefix}${game.durationMinutes} min`;
+  return `${prefix}${bounds.min} min`;
+}
+
+export function formatDurationFilterLabel(
+  minDuration: number | null,
+  maxDuration: number | null,
+): string | null {
+  if (minDuration === null && maxDuration === null) return null;
+  if (minDuration !== null && maxDuration !== null) {
+    if (minDuration === maxDuration) {
+      return formatDuration({ durationMinutes: minDuration });
+    }
+    if (minDuration < maxDuration) {
+      return formatDuration({ durationMinutes: minDuration, maxDurationMinutes: maxDuration });
+    }
+    return `${minDuration}–${maxDuration} min`;
+  }
+  if (maxDuration !== null) {
+    return `hasta ${formatDuration({ durationMinutes: maxDuration })}`;
+  }
+  return `desde ${formatDuration({ durationMinutes: minDuration })}`;
 }
 
 export function filterAndSortGames(games: BoardGame[], filters: FilterState): BoardGame[] {
@@ -86,8 +129,11 @@ export function filterAndSortGames(games: BoardGame[], filters: FilterState): Bo
       if (normalizeText(g.publisher) !== normalizeText(filters.publisher)) return false;
     }
 
-    if (filters.maxDuration !== null) {
-      if (!g.durationMinutes || g.durationMinutes > filters.maxDuration) return false;
+    if (filters.minDuration !== null || filters.maxDuration !== null) {
+      const bounds = getDurationBounds(g);
+      if (!bounds) return false;
+      if (filters.minDuration !== null && bounds.max < filters.minDuration) return false;
+      if (filters.maxDuration !== null && bounds.min > filters.maxDuration) return false;
     }
 
     if (filters.ageMode === 'kids' && g.minAge > 8) return false;
@@ -108,10 +154,26 @@ export function filterAndSortGames(games: BoardGame[], filters: FilterState): Bo
       copy.sort((a, b) => collator.compare(b.name, a.name));
       break;
     case 'duration-asc':
-      copy.sort((a, b) => (a.durationMinutes ?? 9999) - (b.durationMinutes ?? 9999) || collator.compare(a.name, b.name));
+      copy.sort((a, b) => {
+        const ba = getDurationBounds(a);
+        const bb = getDurationBounds(b);
+        return (
+          (ba?.min ?? 9999) - (bb?.min ?? 9999) ||
+          (ba?.max ?? 9999) - (bb?.max ?? 9999) ||
+          collator.compare(a.name, b.name)
+        );
+      });
       break;
     case 'duration-desc':
-      copy.sort((a, b) => (b.durationMinutes ?? -1) - (a.durationMinutes ?? -1) || collator.compare(a.name, b.name));
+      copy.sort((a, b) => {
+        const ba = getDurationBounds(a);
+        const bb = getDurationBounds(b);
+        return (
+          (bb?.max ?? -1) - (ba?.max ?? -1) ||
+          (bb?.min ?? -1) - (ba?.min ?? -1) ||
+          collator.compare(a.name, b.name)
+        );
+      });
       break;
     case 'players-desc':
       copy.sort(
@@ -175,7 +237,7 @@ export function countActiveFilters(f: FilterState): number {
   if (f.players !== null) n++;
   if (f.moods.length > 0) n += f.moods.length;
   if (f.publisher) n++;
-  if (f.maxDuration !== null) n++;
+  if (f.minDuration !== null || f.maxDuration !== null) n++;
   if (f.ageMode !== 'all') n++;
   if (f.hasExpansions) n++;
   if (f.onlyFavorites) n++;
@@ -185,6 +247,7 @@ export function countActiveFilters(f: FilterState): number {
 export function filtersFromSearchParams(search: string): FilterState {
   const params = new URLSearchParams(search);
   const playersRaw = params.get('players');
+  const minDurRaw = params.get('minDuration');
   const maxDurRaw = params.get('maxDuration');
   const ageRaw = params.get('age');
   const sortRaw = params.get('sort') as FilterState['sort'] | null;
@@ -197,6 +260,7 @@ export function filtersFromSearchParams(search: string): FilterState {
       .map((s) => s.trim())
       .filter(Boolean),
     publisher: params.get('publisher') ?? '',
+    minDuration: minDurRaw && Number(minDurRaw) > 0 ? Number(minDurRaw) : null,
     maxDuration: maxDurRaw && Number(maxDurRaw) > 0 ? Number(maxDurRaw) : null,
     ageMode: ageRaw === 'kids' || ageRaw === 'family' || ageRaw === 'adult-only' ? ageRaw : 'all',
     hasExpansions: params.get('expansions') === '1',
@@ -211,6 +275,7 @@ export function filtersToSearchParams(f: FilterState): string {
   if (f.players !== null) params.set('players', String(f.players));
   if (f.moods.length > 0) params.set('mood', f.moods.join(','));
   if (f.publisher) params.set('publisher', f.publisher);
+  if (f.minDuration !== null) params.set('minDuration', String(f.minDuration));
   if (f.maxDuration !== null) params.set('maxDuration', String(f.maxDuration));
   if (f.ageMode !== 'all') params.set('age', f.ageMode);
   if (f.hasExpansions) params.set('expansions', '1');

@@ -306,7 +306,8 @@ export function UserSettingsModal({
         "minPlayers": 2,
         "maxPlayers": 4,
         "minAge": 8,
-        "durationMinutes": 40,
+        "durationMinutes": 30,
+        "maxDurationMinutes": 45,
         "moods": ["Estrategia", "Familiar"],
         "description": "Armá mosaicos de azulejos optimizando puntajes.",
         "visibility": "public"
@@ -340,6 +341,7 @@ Endpoints disponibles:
          "unlimitedPlayers": false,
          "minAge": 8,
          "durationMinutes": 30,
+         "maxDurationMinutes": 60, // opcional (solo si es rango; omitir o null para valor fijo)
          "moods": ["Familiar", "Estrategia"],
          "description": "Resumen breve en español",
          "imageUrl": "https://... (opcional)",

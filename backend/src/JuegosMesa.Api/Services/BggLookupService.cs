@@ -76,7 +76,12 @@ public sealed partial class BggLookupService(
         var minPlayers = GetInt(item, "minplayers");
         var maxPlayers = GetInt(item, "maxplayers");
         var minAge = GetInt(item, "minage");
-        var maxPlaytime = GetInt(item, "maxplaytime") ?? GetInt(item, "minplaytime");
+        var minPlaytime = GetInt(item, "minplaytime");
+        var maxPlaytime = GetInt(item, "maxplaytime");
+        var durationMinutes = minPlaytime ?? maxPlaytime;
+        int? maxDurationMinutes = minPlaytime.HasValue && maxPlaytime.HasValue && maxPlaytime.Value > minPlaytime.Value
+            ? maxPlaytime.Value
+            : null;
         var shortDesc = CleanHtml(GetString(item, "short_description"));
         var canonical = GetString(item, "canonical_link") ?? $"https://boardgamegeek.com/boardgame/{bggId}";
         var imageUrl = PickBestImage(item);
@@ -123,7 +128,8 @@ public sealed partial class BggLookupService(
             MinPlayers: minPlayers,
             MaxPlayers: maxPlayers,
             MinAge: minAge,
-            DurationMinutes: maxPlaytime,
+            DurationMinutes: durationMinutes,
+            MaxDurationMinutes: maxDurationMinutes,
             ShortDescription: shortDesc,
             ImageUrl: imageUrl,
             BggUrl: canonical,

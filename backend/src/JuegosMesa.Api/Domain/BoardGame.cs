@@ -14,6 +14,7 @@ public sealed class BoardGame
     public List<string> Moods { get; set; } = [];
     public int MinAge { get; set; } = 6;
     public int? DurationMinutes { get; set; }
+    public int? MaxDurationMinutes { get; set; }
     public bool DurationEstimated { get; set; }
     public List<GameExpansion> Expansions { get; set; } = [];
     public string Description { get; set; } = string.Empty;

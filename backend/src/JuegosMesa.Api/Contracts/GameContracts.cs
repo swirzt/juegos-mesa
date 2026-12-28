@@ -11,7 +11,8 @@ public sealed record GameExpansionDto(
     int? NewMaxPlayers,
     string? Difficulty,
     int? MinAge,
-    int? DurationMinutes)
+    int? DurationMinutes,
+    int? MaxDurationMinutes = null)
 {
     public static GameExpansionDto FromEntity(GameExpansion e) => new(
         e.Name,
@@ -21,7 +22,8 @@ public sealed record GameExpansionDto(
         e.NewMaxPlayers,
         e.Difficulty,
         e.MinAge,
-        e.DurationMinutes);
+        e.DurationMinutes,
+        e.MaxDurationMinutes);
 }
 
 public sealed record BoardGameDto(
@@ -36,6 +38,7 @@ public sealed record BoardGameDto(
     List<string> Moods,
     int MinAge,
     int? DurationMinutes,
+    int? MaxDurationMinutes,
     bool DurationEstimated,
     List<GameExpansionDto> Expansions,
     string Description,
@@ -62,6 +65,7 @@ public sealed record BoardGameDto(
         g.Moods,
         g.MinAge,
         g.DurationMinutes,
+        g.MaxDurationMinutes,
         g.DurationEstimated,
         g.Expansions.Select(GameExpansionDto.FromEntity).ToList(),
         g.Description,
@@ -105,7 +109,8 @@ public sealed record UpsertBoardGameRequest(
     int? PlayCount,
     string? Visibility = null,
     Guid? CopiedFromGameId = null,
-    string? CopiedFromOwner = null);
+    string? CopiedFromOwner = null,
+    [Range(1, 1440)] int? MaxDurationMinutes = null);
 
 public sealed record BulkGameItemRequest(
     [Required, StringLength(160, MinimumLength = 1)] string Name,
@@ -123,7 +128,8 @@ public sealed record BulkGameItemRequest(
     int? BggId = null,
     bool? IsFavorite = null,
     int? PlayCount = null,
-    string? Visibility = null);
+    string? Visibility = null,
+    [Range(1, 1440)] int? MaxDurationMinutes = null);
 
 public sealed record BulkCreateGamesRequest(
     [Required] List<BulkGameItemRequest> Games,
@@ -181,6 +187,7 @@ public sealed record BggGameDetailDto(
     int? MaxPlayers,
     int? MinAge,
     int? DurationMinutes,
+    int? MaxDurationMinutes,
     string? ShortDescription,
     string? ImageUrl,
     string BggUrl,

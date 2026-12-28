@@ -25,6 +25,7 @@ public sealed class GamesController(
         [FromQuery] int? players,
         [FromQuery] string? mood,
         [FromQuery] string? publisher,
+        [FromQuery] int? minDuration,
         [FromQuery] int? maxDuration,
         [FromQuery] int? maxAge,
         [FromQuery] bool? hasExpansions,
@@ -85,9 +86,22 @@ public sealed class GamesController(
             filtered = filtered.Where(g => string.Equals(g.Publisher, publisher.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
-        if (maxDuration.HasValue && maxDuration.Value > 0)
+        if ((minDuration.HasValue && minDuration.Value > 0) || (maxDuration.HasValue && maxDuration.Value > 0))
         {
-            filtered = filtered.Where(g => g.DurationMinutes.HasValue && g.DurationMinutes.Value <= maxDuration.Value);
+            var filterMin = minDuration is > 0 ? minDuration.Value : (int?)null;
+            var filterMax = maxDuration is > 0 ? maxDuration.Value : (int?)null;
+            filtered = filtered.Where(g =>
+            {
+                if (!g.DurationMinutes.HasValue)
+                    return false;
+                var gameMin = g.DurationMinutes.Value;
+                var gameMax = GetEffectiveMaxDuration(g) ?? gameMin;
+                if (filterMin.HasValue && gameMax < filterMin.Value)
+                    return false;
+                if (filterMax.HasValue && gameMin > filterMax.Value)
+                    return false;
+                return true;
+            });
         }
 
         if (maxAge.HasValue && maxAge.Value > 0)
@@ -108,8 +122,14 @@ public sealed class GamesController(
         filtered = (sort ?? "name-asc").ToLowerInvariant() switch
         {
             "name-desc" => filtered.OrderByDescending(g => g.Name, StringComparer.Create(CultureInfo.GetCultureInfo("es-AR"), true)),
-            "duration-asc" => filtered.OrderBy(g => g.DurationMinutes ?? int.MaxValue).ThenBy(g => g.Name),
-            "duration-desc" => filtered.OrderByDescending(g => g.DurationMinutes ?? -1).ThenBy(g => g.Name),
+            "duration-asc" => filtered
+                .OrderBy(g => g.DurationMinutes ?? int.MaxValue)
+                .ThenBy(g => GetEffectiveMaxDuration(g) ?? int.MaxValue)
+                .ThenBy(g => g.Name),
+            "duration-desc" => filtered
+                .OrderByDescending(g => GetEffectiveMaxDuration(g) ?? -1)
+                .ThenByDescending(g => g.DurationMinutes ?? -1)
+                .ThenBy(g => g.Name),
             "players-desc" => filtered.OrderByDescending(g => g.UnlimitedPlayers ? 999 : GetEffectiveMaxPlayers(g)).ThenBy(g => g.Name),
             "age-asc" => filtered.OrderBy(g => g.MinAge).ThenBy(g => g.Name),
             "newest" => filtered.OrderByDescending(g => g.CreatedAtUtc),
@@ -230,6 +250,11 @@ public sealed class GamesController(
         if (!request.UnlimitedPlayers && request.MaxPlayers < request.MinPlayers)
             return BadRequest(new { message = "El máximo de jugadores no puede ser menor al mínimo." });
 
+        var (durationOk, durationError, durationMin, durationMax) =
+            NormalizeDuration(request.DurationMinutes, request.MaxDurationMinutes);
+        if (!durationOk)
+            return BadRequest(new { message = durationError });
+
         var visibility = ParseVisibilityOrDefault(request.Visibility, GameVisibility.Normal);
         var now = DateTime.UtcNow;
         var slug = await GenerateUniqueSlugAsync(ownerId.Value, request.Name, null, ct);
@@ -246,7 +271,8 @@ public sealed class GamesController(
             Publisher = request.Publisher.Trim(),
             Moods = CleanList(request.Moods),
             MinAge = request.MinAge,
-            DurationMinutes = request.DurationMinutes,
+            DurationMinutes = durationMin,
+            MaxDurationMinutes = durationMax,
             DurationEstimated = false,
             Expansions = CleanExpansions(request.Expansions),
             Description = request.Description?.Trim() ?? string.Empty,
@@ -352,6 +378,18 @@ public sealed class GamesController(
             var notes = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
             if (notes is { Length: > 1000 }) notes = notes[..1000];
 
+            var bulkDurationMin = item.DurationMinutes is > 0 and <= 1440 ? item.DurationMinutes : null;
+            var bulkDurationMax = item.MaxDurationMinutes is > 0 and <= 1440 ? item.MaxDurationMinutes : null;
+            if (!bulkDurationMin.HasValue && bulkDurationMax.HasValue)
+            {
+                bulkDurationMin = bulkDurationMax;
+                bulkDurationMax = null;
+            }
+            else if (bulkDurationMin.HasValue && bulkDurationMax.HasValue && bulkDurationMax.Value <= bulkDurationMin.Value)
+            {
+                bulkDurationMax = null;
+            }
+
             var entity = new BoardGame
             {
                 Id = Guid.NewGuid(),
@@ -364,7 +402,8 @@ public sealed class GamesController(
                 Publisher = publisher,
                 Moods = CleanList(item.Moods),
                 MinAge = minAge,
-                DurationMinutes = item.DurationMinutes is > 0 and <= 1440 ? item.DurationMinutes : null,
+                DurationMinutes = bulkDurationMin,
+                MaxDurationMinutes = bulkDurationMax,
                 DurationEstimated = false,
                 Expansions = CleanExpansions(item.Expansions),
                 Description = description,
@@ -430,6 +469,7 @@ public sealed class GamesController(
             Moods = [.. source.Moods],
             MinAge = source.MinAge,
             DurationMinutes = source.DurationMinutes,
+            MaxDurationMinutes = source.MaxDurationMinutes,
             DurationEstimated = source.DurationEstimated,
             Expansions = source.Expansions.Select(e => new GameExpansion
             {
@@ -440,7 +480,8 @@ public sealed class GamesController(
                 NewMaxPlayers = e.NewMaxPlayers,
                 Difficulty = e.Difficulty,
                 MinAge = e.MinAge,
-                DurationMinutes = e.DurationMinutes
+                DurationMinutes = e.DurationMinutes,
+                MaxDurationMinutes = e.MaxDurationMinutes
             }).ToList(),
             Description = source.Description,
             Notes = null,
@@ -473,6 +514,11 @@ public sealed class GamesController(
         if (!request.UnlimitedPlayers && request.MaxPlayers < request.MinPlayers)
             return BadRequest(new { message = "El máximo de jugadores no puede ser menor al mínimo." });
 
+        var (durationOk, durationError, durationMin, durationMax) =
+            NormalizeDuration(request.DurationMinutes, request.MaxDurationMinutes);
+        if (!durationOk)
+            return BadRequest(new { message = durationError });
+
         var entity = await db.BoardGames.FirstOrDefaultAsync(g => g.Id == id && g.OwnerId == ownerId.Value, ct);
         if (entity is null)
             return NotFound();
@@ -493,7 +539,8 @@ public sealed class GamesController(
         entity.Publisher = request.Publisher.Trim();
         entity.Moods = CleanList(request.Moods);
         entity.MinAge = request.MinAge;
-        entity.DurationMinutes = request.DurationMinutes;
+        entity.DurationMinutes = durationMin;
+        entity.MaxDurationMinutes = durationMax;
         entity.DurationEstimated = false;
         entity.Expansions = newExpansions;
         entity.Description = request.Description?.Trim() ?? string.Empty;
@@ -638,6 +685,32 @@ public sealed class GamesController(
         return max;
     }
 
+    private static int? GetEffectiveMaxDuration(BoardGame g)
+    {
+        if (!g.DurationMinutes.HasValue)
+            return null;
+        return g.MaxDurationMinutes.HasValue && g.MaxDurationMinutes.Value > g.DurationMinutes.Value
+            ? g.MaxDurationMinutes.Value
+            : g.DurationMinutes.Value;
+    }
+
+    private static (bool Valid, string? Error, int? Min, int? Max) NormalizeDuration(int? min, int? max)
+    {
+        if (!min.HasValue && max.HasValue)
+            return (false, "Si cargás una duración máxima, indicá también la duración mínima.", null, null);
+
+        if (min.HasValue && max.HasValue)
+        {
+            if (max.Value < min.Value)
+                return (false, "La duración máxima no puede ser menor a la mínima.", null, null);
+            if (max.Value == min.Value)
+                return (true, null, min.Value, null);
+            return (true, null, min.Value, max.Value);
+        }
+
+        return (true, null, min, null);
+    }
+
     private async Task<string> GenerateUniqueSlugAsync(Guid ownerId, string name, Guid? excludeId, CancellationToken ct)
     {
         var baseSlug = SlugService.Slugify(name);
@@ -688,7 +761,12 @@ public sealed class GamesController(
                 NewMaxPlayers = dto.AddsPlayers && dto.NewMaxPlayers is > 0 ? dto.NewMaxPlayers : null,
                 Difficulty = string.IsNullOrWhiteSpace(dto.Difficulty) ? null : dto.Difficulty.Trim()[..Math.Min(dto.Difficulty.Trim().Length, 60)],
                 MinAge = dto.MinAge is > 0 ? dto.MinAge : null,
-                DurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null
+                DurationMinutes = dto.DurationMinutes is > 0 and <= 1440 ? dto.DurationMinutes : null,
+                MaxDurationMinutes = dto.DurationMinutes is > 0 and <= 1440
+                    && dto.MaxDurationMinutes is > 0 and <= 1440
+                    && dto.MaxDurationMinutes > dto.DurationMinutes
+                        ? dto.MaxDurationMinutes
+                        : null
             });
         }
         return result;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { BoardGame, GameExpansion, GameVisibility, UpsertBoardGamePayload } from '../types';
-import { moodToneClass, normalizeText } from '../utils/filterGames';
+import { formatDuration, moodToneClass, normalizeText } from '../utils/filterGames';
 import { BggImportModal, type BggImportedFields } from './BggImportModal';
 import { CommunityImportModal } from './CommunityImportModal';
 
@@ -51,6 +52,7 @@ interface ExpansionDraft {
   difficulty: string;
   minAge: string;
   durationMinutes: string;
+  maxDurationMinutes: string;
 }
 
 const EMPTY_EXPANSION_DRAFT: ExpansionDraft = {
@@ -62,6 +64,7 @@ const EMPTY_EXPANSION_DRAFT: ExpansionDraft = {
   difficulty: '',
   minAge: '',
   durationMinutes: '',
+  maxDurationMinutes: '',
 };
 
 interface GameFormModalProps {
@@ -91,7 +94,9 @@ export function GameFormModal({
   const [maxPlayers, setMaxPlayers] = useState(6);
   const [unlimitedPlayers, setUnlimitedPlayers] = useState(false);
   const [minAge, setMinAge] = useState(8);
+  const [durationMode, setDurationMode] = useState<'fixed' | 'range'>('fixed');
   const [durationMinutes, setDurationMinutes] = useState<string>('30');
+  const [maxDurationMinutes, setMaxDurationMinutes] = useState<string>('');
   const [moods, setMoods] = useState<string[]>([]);
   const [customMood, setCustomMood] = useState('');
   const [expansions, setExpansions] = useState<GameExpansion[]>([]);
@@ -128,13 +133,20 @@ export function GameFormModal({
     setEditingExpIdx(null);
     setExpDraft(EMPTY_EXPANSION_DRAFT);
     if (editingGame) {
+      const hasRange = Boolean(
+        editingGame.durationMinutes &&
+          editingGame.maxDurationMinutes &&
+          editingGame.maxDurationMinutes > editingGame.durationMinutes,
+      );
       setName(editingGame.name);
       setPublisher(editingGame.publisher);
       setMinPlayers(editingGame.minPlayers);
       setMaxPlayers(editingGame.unlimitedPlayers ? 100 : editingGame.maxPlayers);
       setUnlimitedPlayers(editingGame.unlimitedPlayers);
       setMinAge(editingGame.minAge);
+      setDurationMode(hasRange ? 'range' : 'fixed');
       setDurationMinutes(editingGame.durationMinutes ? String(editingGame.durationMinutes) : '');
+      setMaxDurationMinutes(hasRange && editingGame.maxDurationMinutes ? String(editingGame.maxDurationMinutes) : '');
       setMoods(editingGame.moods);
       setExpansions(editingGame.expansions);
       setDescription(editingGame.description);
@@ -148,13 +160,20 @@ export function GameFormModal({
       setCopiedFromOwner(editingGame.copiedFromOwner ?? null);
     } else if (importTemplate) {
       const src = importTemplate.game;
+      const hasRange = Boolean(
+        src.durationMinutes &&
+          src.maxDurationMinutes &&
+          src.maxDurationMinutes > src.durationMinutes,
+      );
       setName(src.name);
       setPublisher(src.publisher);
       setMinPlayers(src.minPlayers);
       setMaxPlayers(src.unlimitedPlayers ? 100 : src.maxPlayers);
       setUnlimitedPlayers(src.unlimitedPlayers);
       setMinAge(src.minAge);
+      setDurationMode(hasRange ? 'range' : 'fixed');
       setDurationMinutes(src.durationMinutes ? String(src.durationMinutes) : '');
+      setMaxDurationMinutes(hasRange && src.maxDurationMinutes ? String(src.maxDurationMinutes) : '');
       setMoods([...src.moods]);
       setExpansions(src.expansions.map((e) => ({ ...e })));
       setDescription(src.description);
@@ -173,7 +192,9 @@ export function GameFormModal({
       setMaxPlayers(6);
       setUnlimitedPlayers(false);
       setMinAge(8);
+      setDurationMode('fixed');
       setDurationMinutes('30');
+      setMaxDurationMinutes('');
       setMoods(['Casual']);
       setExpansions([]);
       setDescription('');
@@ -233,6 +254,10 @@ export function GameFormModal({
       difficulty: cur.difficulty ?? '',
       minAge: cur.minAge ? String(cur.minAge) : '',
       durationMinutes: cur.durationMinutes ? String(cur.durationMinutes) : '',
+      maxDurationMinutes:
+        cur.durationMinutes && cur.maxDurationMinutes && cur.maxDurationMinutes > cur.durationMinutes
+          ? String(cur.maxDurationMinutes)
+          : '',
     });
     setExpEditorOpen(true);
   };
@@ -240,6 +265,12 @@ export function GameFormModal({
   const saveExpansionDraft = () => {
     const trimmedName = expDraft.name.trim();
     if (!trimmedName) return;
+
+    const expMinDur = Number(expDraft.durationMinutes) > 0 ? Number(expDraft.durationMinutes) : null;
+    const expMaxDurRaw =
+      Number(expDraft.maxDurationMinutes) > 0 ? Number(expDraft.maxDurationMinutes) : null;
+    const expMaxDur =
+      expMinDur !== null && expMaxDurRaw !== null && expMaxDurRaw > expMinDur ? expMaxDurRaw : null;
 
     const item: GameExpansion = {
       name: trimmedName,
@@ -252,7 +283,8 @@ export function GameFormModal({
           : null,
       difficulty: expDraft.difficulty.trim() || null,
       minAge: Number(expDraft.minAge) > 0 ? Number(expDraft.minAge) : null,
-      durationMinutes: Number(expDraft.durationMinutes) > 0 ? Number(expDraft.durationMinutes) : null,
+      durationMinutes: expMinDur,
+      maxDurationMinutes: expMaxDur,
     };
 
     setExpansions((prev) => {
@@ -316,7 +348,16 @@ export function GameFormModal({
       setUnlimitedPlayers(fields.maxPlayers >= 99);
     }
     if (fields.minAge) setMinAge(fields.minAge);
-    if (fields.durationMinutes) setDurationMinutes(String(fields.durationMinutes));
+    if (fields.durationMinutes) {
+      setDurationMinutes(String(fields.durationMinutes));
+      if (fields.maxDurationMinutes && fields.maxDurationMinutes > fields.durationMinutes) {
+        setDurationMode('range');
+        setMaxDurationMinutes(String(fields.maxDurationMinutes));
+      } else {
+        setDurationMode('fixed');
+        setMaxDurationMinutes('');
+      }
+    }
     if (fields.moods && fields.moods.length > 0) setMoods(fields.moods);
     if (fields.description) setDescription(fields.description);
     if (fields.imageUrl) setImageUrl(fields.imageUrl);
@@ -337,11 +378,47 @@ export function GameFormModal({
       return;
     }
 
-    const parsedDuration = durationMinutes.trim() ? Number(durationMinutes) : null;
-    if (parsedDuration !== null && (Number.isNaN(parsedDuration) || parsedDuration <= 0)) {
-      setError('La duración debe ser un número positivo en minutos.');
+    const parsedMinDuration = durationMinutes.trim() ? Number(durationMinutes) : null;
+    const parsedMaxDurationRaw =
+      durationMode === 'range' && maxDurationMinutes.trim() ? Number(maxDurationMinutes) : null;
+
+    if (
+      parsedMinDuration !== null &&
+      (!Number.isInteger(parsedMinDuration) || parsedMinDuration < 1 || parsedMinDuration > 1440)
+    ) {
+      setError('La duración debe ser un número entero entre 1 y 1440 minutos.');
       return;
     }
+
+    if (durationMode === 'range') {
+      if ((parsedMinDuration === null) !== (parsedMaxDurationRaw === null)) {
+        setError('Para cargar un rango de tiempo, completá tanto el mínimo como el máximo (o elegí Valor fijo).');
+        return;
+      }
+      if (
+        parsedMaxDurationRaw !== null &&
+        (!Number.isInteger(parsedMaxDurationRaw) || parsedMaxDurationRaw < 1 || parsedMaxDurationRaw > 1440)
+      ) {
+        setError('La duración máxima debe ser un número entero entre 1 y 1440 minutos.');
+        return;
+      }
+      if (
+        parsedMinDuration !== null &&
+        parsedMaxDurationRaw !== null &&
+        parsedMaxDurationRaw < parsedMinDuration
+      ) {
+        setError('La duración máxima no puede ser menor a la mínima.');
+        return;
+      }
+    }
+
+    const finalMaxDuration =
+      durationMode === 'range' &&
+      parsedMinDuration !== null &&
+      parsedMaxDurationRaw !== null &&
+      parsedMaxDurationRaw > parsedMinDuration
+        ? parsedMaxDurationRaw
+        : null;
 
     const payload: UpsertBoardGamePayload = {
       name: name.trim(),
@@ -350,7 +427,8 @@ export function GameFormModal({
       maxPlayers: unlimitedPlayers ? 100 : maxPlayers,
       unlimitedPlayers,
       minAge,
-      durationMinutes: parsedDuration,
+      durationMinutes: parsedMinDuration,
+      maxDurationMinutes: finalMaxDuration,
       moods,
       expansions,
       description: description.trim(),
@@ -509,7 +587,7 @@ export function GameFormModal({
               </label>
             </div>
 
-            <div className="form-grid-4">
+            <div className="form-grid-3">
               <label className="field">
                 <span>Mín. jug.</span>
                 <input
@@ -544,18 +622,6 @@ export function GameFormModal({
                   onChange={(e) => setMinAge(Math.max(1, Number(e.target.value) || 6))}
                 />
               </label>
-
-              <label className="field">
-                <span>Duración (min)</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={1440}
-                  value={durationMinutes}
-                  placeholder="Ej. 30"
-                  onChange={(e) => setDurationMinutes(e.target.value)}
-                />
-              </label>
             </div>
 
             <label className="checkbox-row">
@@ -566,6 +632,81 @@ export function GameFormModal({
               />
               <span>Sin límite máximo de jugadores (se muestra como {minPlayers}+)</span>
             </label>
+
+            <div className="duration-field-box">
+              <div className="duration-field-header">
+                <span className="field-label-inline">
+                  <Clock size={14} /> Tiempo de juego (min)
+                </span>
+                <div className="duration-field-header-right">
+                  <span className="duration-preview-pill">
+                    {formatDuration({
+                      durationMinutes: durationMinutes.trim() ? Number(durationMinutes) : null,
+                      maxDurationMinutes:
+                        durationMode === 'range' && maxDurationMinutes.trim()
+                          ? Number(maxDurationMinutes)
+                          : null,
+                    })}
+                  </span>
+                  <div className="segmented-toggle" role="group" aria-label="Tipo de duración">
+                    <button
+                      type="button"
+                      className={`segmented-btn ${durationMode === 'fixed' ? 'active' : ''}`}
+                      onClick={() => setDurationMode('fixed')}
+                    >
+                      Valor fijo
+                    </button>
+                    <button
+                      type="button"
+                      className={`segmented-btn ${durationMode === 'range' ? 'active' : ''}`}
+                      onClick={() => setDurationMode('range')}
+                    >
+                      Rango
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {durationMode === 'fixed' ? (
+                <label className="field compact">
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={durationMinutes}
+                    placeholder="Ej. 30 (dejá vacío si varía)"
+                    onChange={(e) => setDurationMinutes(e.target.value)}
+                    aria-label="Duración fija en minutos"
+                  />
+                </label>
+              ) : (
+                <div className="duration-range-row">
+                  <label className="field compact">
+                    <span>Desde (min)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={1440}
+                      value={durationMinutes}
+                      placeholder="Ej. 30"
+                      onChange={(e) => setDurationMinutes(e.target.value)}
+                    />
+                  </label>
+                  <span className="duration-range-sep" aria-hidden="true">–</span>
+                  <label className="field compact">
+                    <span>Hasta (min)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={1440}
+                      value={maxDurationMinutes}
+                      placeholder="Ej. 60"
+                      onChange={(e) => setMaxDurationMinutes(e.target.value)}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
 
             <div className="field">
               <span>Categorías / Mood</span>
@@ -634,7 +775,12 @@ export function GameFormModal({
                                 : '+ jugadores'
                               : null,
                             exp.minAge ? `${exp.minAge}+` : null,
-                            exp.durationMinutes ? `${exp.durationMinutes} min` : null,
+                            exp.durationMinutes
+                              ? formatDuration({
+                                  durationMinutes: exp.durationMinutes,
+                                  maxDurationMinutes: exp.maxDurationMinutes,
+                                })
+                              : null,
                           ]
                             .filter(Boolean)
                             .join(' · ') || exp.summary || 'Sin detalles extra'}
@@ -744,7 +890,7 @@ export function GameFormModal({
                     />
                   </div>
 
-                  <div className="form-grid-4">
+                  <div className="form-grid-2">
                     <label className="checkbox-row exp-check-span">
                       <input
                         type="checkbox"
@@ -768,6 +914,9 @@ export function GameFormModal({
                         }
                       />
                     </label>
+                  </div>
+
+                  <div className="form-grid-3">
                     <label className="field">
                       <span>Edad mín.</span>
                       <input
@@ -783,10 +932,24 @@ export function GameFormModal({
                       <input
                         type="number"
                         min={1}
+                        max={1440}
                         value={expDraft.durationMinutes}
-                        placeholder="Opcional"
+                        placeholder="Fija o mín."
                         onChange={(e) =>
                           setExpDraft((p) => ({ ...p, durationMinutes: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Hasta (min)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={1440}
+                        value={expDraft.maxDurationMinutes}
+                        placeholder="Si es rango"
+                        onChange={(e) =>
+                          setExpDraft((p) => ({ ...p, maxDurationMinutes: e.target.value }))
                         }
                       />
                     </label>

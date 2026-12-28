@@ -10,4 +10,5 @@ public sealed class GameExpansion
     public string? Difficulty { get; set; }
     public int? MinAge { get; set; }
     public int? DurationMinutes { get; set; }
+    public int? MaxDurationMinutes { get; set; }
 }

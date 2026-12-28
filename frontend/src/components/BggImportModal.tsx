@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { BggGameDetail, BggSearchHit, BggVersion } from '../types';
+import { formatDuration } from '../utils/filterGames';
 
 export interface BggImportedFields {
   bggId: number;
@@ -20,6 +21,7 @@ export interface BggImportedFields {
   maxPlayers?: number;
   minAge?: number;
   durationMinutes?: number;
+  maxDurationMinutes?: number;
   moods?: string[];
   description?: string;
   imageUrl?: string;
@@ -157,7 +159,12 @@ export function BggImportModal({
         ...(applyPlayers && detail.maxPlayers ? { maxPlayers: detail.maxPlayers } : {}),
         ...(applyAge && detail.minAge ? { minAge: detail.minAge } : {}),
         ...(applyDuration && detail.durationMinutes
-          ? { durationMinutes: detail.durationMinutes }
+          ? {
+              durationMinutes: detail.durationMinutes,
+              ...(detail.maxDurationMinutes && detail.maxDurationMinutes > detail.durationMinutes
+                ? { maxDurationMinutes: detail.maxDurationMinutes }
+                : {}),
+            }
           : {}),
         ...(applyMoods && detail.suggestedMoods.length > 0
           ? { moods: detail.suggestedMoods }
@@ -323,7 +330,7 @@ export function BggImportModal({
                       </span>
                     )}
                     {detail.durationMinutes && (
-                      <span className="stat-pill">{detail.durationMinutes} min</span>
+                      <span className="stat-pill">{formatDuration(detail)}</span>
                     )}
                     {detail.minAge && <span className="stat-pill">{detail.minAge}+</span>}
                   </div>
@@ -419,7 +426,8 @@ export function BggImportModal({
                       onChange={(e) => setApplyDuration(e.target.checked)}
                     />
                     <span>
-                      Duración: <strong>{detail.durationMinutes ? `${detail.durationMinutes} min` : '—'}</strong>
+                      Duración:{' '}
+                      <strong>{detail.durationMinutes ? formatDuration(detail) : '—'}</strong>
                     </span>
                   </label>
                   <label className="checkbox-row">

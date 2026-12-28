@@ -41,6 +41,7 @@ export interface GameExpansion {
   difficulty: string | null;
   minAge: number | null;
   durationMinutes: number | null;
+  maxDurationMinutes?: number | null;
 }
 
 export interface BoardGame {
@@ -55,6 +56,7 @@ export interface BoardGame {
   moods: string[];
   minAge: number;
   durationMinutes: number | null;
+  maxDurationMinutes: number | null;
   durationEstimated: boolean;
   expansions: GameExpansion[];
   description: string;
@@ -91,6 +93,7 @@ export interface UpsertBoardGamePayload {
   moods: string[];
   minAge: number;
   durationMinutes: number | null;
+  maxDurationMinutes: number | null;
   expansions: GameExpansion[];
   description: string;
   notes: string | null;
@@ -192,6 +195,7 @@ export interface BggGameDetail {
   maxPlayers: number | null;
   minAge: number | null;
   durationMinutes: number | null;
+  maxDurationMinutes: number | null;
   shortDescription: string | null;
   imageUrl: string | null;
   bggUrl: string;
@@ -216,6 +220,7 @@ export interface FilterState {
   players: number | null;
   moods: string[];
   publisher: string;
+  minDuration: number | null;
   maxDuration: number | null;
   ageMode: 'all' | 'kids' | 'family' | 'adult-only';
   hasExpansions: boolean;
